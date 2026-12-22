@@ -17,6 +17,11 @@
 <meta name="theme-color" content="#1b1244">
 <link rel="icon" href="icon.png">
 <link rel="apple-touch-icon" href="icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="2027 튀어">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Jua&display=swap">
 <style>
 /* 연말 밤의 양 한 마리. 색: 먹남색, 액운 보라, 복 금색, 양 빨강, 솜 크림. 화면 하나짜리 게임이라 어두운 테마 하나로 고정한다. */
@@ -65,7 +70,14 @@ h1 .j { color: var(--red); font-size: 1.3em; transform: rotate(-4deg); }
 .row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
 .sheet .go { justify-self: center; margin-top: 4px; }
 .dare { justify-self: center; background: var(--red); font-size: 17px; }
-#sent:empty { display: none; }
+button.kakao { background: #fee500; color: #191600; }
+#title .row button { font-size: 15px; background: rgba(58, 42, 120, .94); }
+#title .row button.kakao { background: #fee500; }
+#sent:empty, #title-note:empty, #versus:empty, #best:empty { display: none; }
+#sent, #title-note { overflow-wrap: anywhere; white-space: pre-line; -webkit-user-select: text; user-select: text; }
+#qr { position: fixed; right: 20px; bottom: 20px; z-index: 4; width: 152px; padding: 10px 10px 8px; background: #fff; color: var(--ink); border: 4px solid var(--ink); border-radius: 18px; text-align: center; font-size: 14px; line-height: 1.35; }
+#qr[hidden] { display: none; }
+#qr img { display: block; width: 100%; image-rendering: pixelated; margin-bottom: 4px; }
 
 #card { background: rgba(8, 3, 24, .92); justify-content: flex-start; }
 #cardimg { width: min(100%, 320px, 46vh); border-radius: 14px; border: 3px solid var(--ink); -webkit-touch-callout: default; margin-top: 8px; }
@@ -96,6 +108,8 @@ h1 .j { color: var(--red); font-size: 1.3em; transform: rotate(-4deg); }
     <input id="custom" maxlength="8" placeholder="직접 쓰기 (8자)" aria-label="액운 직접 쓰기" autocomplete="off">
   </div>
   <button type="button" class="go" id="start">튀기 시작</button>
+  <div class="row"><button type="button" id="invite">친구에게 보내기</button><button type="button" id="install" hidden>홈 화면에 추가</button></div>
+  <p class="small" id="title-note" role="status"></p>
   <p class="small" id="versus"></p>
   <p class="small" id="best"></p>
 </div>
@@ -123,8 +137,11 @@ h1 .j { color: var(--red); font-size: 1.3em; transform: rotate(-4deg); }
   <p class="small" id="copied" role="status"></p>
 </div>
 
+<figure id="qr" hidden><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAANIAAADSCAYAAAA/mZ5CAAAAAXNSR0IArs4c6QAAADhlWElmTU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAAqACAAQAAAABAAAA0qADAAQAAAABAAAA0gAAAAC3vtaoAAAKVUlEQVR4Ae2d0YocSQwEPcb//8vrZd4WOsCBVd09XeG306VTUpSTBrG+e319//rVrwhE4L8I/P6v391vjkAE3gQKUn8QIjBAoCANQMwiAgWpPwMRGCBQkAYgZhGBP4Tg9XrRv7pVnY6Odn7yoWXJf8qH+tq6ncf6fwoHuxfpiWdfJCJWPQKCQEESsJJGgAgUJCJTPQKCQEESsJJGgAgUJCJTPQKCAF7tyIOuFqSfqtN1iPyn5qS+U/7kQ33tvuRzt752L9JP1Ykb+fdFIjLVIyAIFCQBK2kEiEBBIjLVIyAIFCQBK2kEiEBBIjLVIyAI6KsdedsrB/nQNYn0tj41p/WhvaZ8LAern5rf9iW95UY+tBfpqd4XichUj4AgUJAErKQRIAIFichUj4AgUJAErKQRIAIFichUj4AgMHa1Ez1PkU5ddeywdAWieUhPfcmH9ORPPlZPfXer90Xa7cXbdwmBgrQEa6a7EShIu714+y4hUJCWYM10NwIFabcXb98lBB57tSNadJUi/d2uWzQ/zUl12pfqti/5PLXeF+mpL9tepxIoSKfirtlTCRSkp75se51KoCCdirtmTyVQkJ76su11KoGxqx1ddU7d5h+a2SvW1F7Wx875D6v/kEzNQz53m//H8gv+oS/SAqhZ7kegIO335m28gEBBWgA1y/0IFKT93ryNFxAoSAugZrkfAX21W32NWf0EU1cm4mD9SU8cSH/VPDTnVJ32mvKf8umLNEUyn60JFKStn7/lpwgUpCmS+WxNoCBt/fwtP0WgIE2RzGdrAq/vK9DXEwnYaw9hIB/SW5bkb31Ib+ekeawPzfPUel+kp75se51KoCCdirtmTyVQkJ76su11KoGCdCrumj2VQEF66su216kE8GftVl9vrD/pLa27XZ/sPMSBfEhvuZEP9SV/8iH9VH1qTvLpizT1UvlsTaAgbf38LT9FoCBNkcxnawIFaevnb/kpAgVpimQ+WxPAn7Wbuq7QlYOoU1/ysXrqa+vU1/pY/WoOU3utnpO4rZ6f+vZFIjLVIyAIFCQBK2kEiEBBIjLVIyAIFCQBK2kEiEBBIjLVIyAI4NVOeLyl9lpCVx3qS/5TPtTX+pMP1e1eVj/V1/qQnnjebS+an+p9kYhM9QgIAgVJwEoaASJQkIhM9QgIAgVJwEoaASJQkIhM9QgIAmN/Q9ZeY2jGq6431HdqTvInbtSX6uRPeupLPqS/yt/2JT3VLYe+SESyegQEgYIkYCWNABEoSESmegQEgYIkYCWNABEoSESmegQEAbzaCY+3lK4c5EN6ug6RnvypPuVzlf8UH+JA/rTvlJ7mob62TnNO9e2LZF8kfQQOCBSkAyiVImAJFCRLLH0EDggUpAMolSJgCRQkSyx9BA4IjF3tDrzfJbqWkJ7q5GOvLlf5UF/ad/VeNA/1tXrai+rW3+ptX9JTvS8SkakeAUGgIAlYSSNABAoSkakeAUGgIAlYSSNABAoSkakeAUEA/7t2dL0hb7qikJ7qU32nfKbmJB/iRvNb/VRf8qH61Jzkv7pO81PfvkhEpnoEBIGCJGAljQARKEhEpnoEBIGCJGAljQARKEhEpnoEBAH8WTu6WtA1iXqSnvypPuVP85C/rdv5yZ98pua3PqvnmeJAc5L/VL0v0hTJfLYmUJC2fv6WnyJQkKZI5rM1gYK09fO3/BSBgjRFMp+tCeDVzlKhK5C9opAPzWP9yWd1ffVeloOdh/TUd0p/1bvQXjRPXyQiUz0CgkBBErCSRoAIFCQiUz0CgkBBErCSRoAIFCQiUz0CggD+DVnh8VFSe01avRzNY/vaKxP50zzkv1pPc1Kd5iE91Wlf0vdFIjLVIyAIFCQBK2kEiEBBIjLVIyAIFCQBK2kEiEBBIjLVIyAI4M/aTV0/aBZ7FVk9D8051dfuS/OQD805pad5qE7zkJ7q5EN7kQ/pyZ98qN4XichUj4AgUJAErKQRIAIFichUj4AgUJAErKQRIAIFichUj4AggFc78qDrB+npKkJ18qc6+dA8U3Wax/pf5WP7XsX5Kp62b18kSyx9BA4IFKQDKJUiYAkUJEssfQQOCBSkAyiVImAJFCRLLH0EDgjoq91V1xvbl65S1ueA2btEPqv7kv/UnORDdTsP+RDPKT3NSXWah/R9keilqkdAEChIAlbSCBCBgkRkqkdAEChIAlbSCBCBgkRkqkdAENBXO7pa0JVDzPKWkg/1JX/ymdKTj63bvch/9b40p+1L81t/0pM/1Wl+698XiQhXj4AgUJAErKQRIAIFichUj4AgUJAErKQRIAIFichUj4AggFc7e7UgPV1FxIxvqfWZmod8aH6ak3ym9DTPVF/ypzr1JT3Vp3zIf6reF2mKZD5bEyhIWz9/y08RKEhTJPPZmkBB2vr5W36KQEGaIpnP1gTG/h+ydH2ydKeuNDQP+ZPezk/6u/WlOYkDzU8+VCd/0k/1JX+q05w0T18kIlk9AoJAQRKwkkaACBQkIlM9AoJAQRKwkkaACBQkIlM9AoIAXu3oakHedM0gH6unvqvrNKftazmQv/UhPfnbOvFZ3ZfmpHlIP1XvizRFMp+tCRSkrZ+/5acIFKQpkvlsTaAgbf38LT9FoCBNkcxnawJjf0OWKNoritVTX7oaWX/yob5Up77kT3qqWx+ak+rkT3qq0/ykp7qdh/RT8/RFopeqHgFBoCAJWEkjQAQKEpGpHgFBoCAJWEkjQAQKEpGpHgFBAK92dOUQ3qdIp64uU8PSPJan1VNfu5fta/1JT33tXtbH6mn+vkhEpnoEBIGCJGAljQARKEhEpnoEBIGCJGAljQARKEhEpnoEBAG82pGHvaKQj63TdYV8aM4pH+pL/nYeq6e+NCf5T+nJh+p2nimfqb59kehFqkdAEChIAlbSCBCBgkRkqkdAEChIAlbSCBCBgkRkqkdAENBXO/K2VyPymbqiTM1Dc5I/zW/11Nf6k8/UPORPdepLelsnf8uN9DRPXyQiUz0CgkBBErCSRoAIFCQiUz0CgkBBErCSRoAIFCQiUz0CgsDY1U70PEVqry507aG6XWJqHupL/jQ/6cnf+kz50zx3q/dFutuLNM9HEihIH/lsDX03AgXpbi/SPB9JoCB95LM19N0IFKS7vUjzfCSBx17t7GvQlYmuVeRv9dSX/Elv+5I/+di+Vk/z2LrtS3rbty+SJZY+AgcECtIBlEoRsAQKkiWWPgIHBArSAZRKEbAECpIllj4CBwTGrnZT14+DGUdLdJWiJlN7TfUlH5qT9FQnDlS3fcmH6uRPetrL+pA/1fsiEZnqERAECpKAlTQCRKAgEZnqERAECpKAlTQCRKAgEZnqERAEXt/XjK8jPV0/jrRX1mD8XzS/1dNuUz7kb+s0j/UhbuRDfcmH9OR/Vd3O3xfpqpeq76MIFKRHPWfLXEWgIF1Fvr6PIlCQHvWcLXMVgYJ0Ffn6PooAXu0etWXLRGAxgb5IiwFnvweBgrTHO7flYgIFaTHg7PcgUJD2eOe2XEygIC0GnP0eBP4Cth3/riQ1SIQAAAAASUVORK5CYII=" alt="휴대폰으로 여는 QR 코드"><figcaption>휴대폰으로 찍으면<br>바로 해요</figcaption></figure>
+
 <noscript>이 게임은 자바스크립트가 필요합니다.</noscript>
 <script>
+const KAKAO_KEY = "";
 // 게임 규칙. 화면·소리와 무관해서 node에서 그대로 시험한다. y는 위로 갈수록 크다.
 const Core = (() => {
   const W = 400;          // 월드 너비
@@ -1185,8 +1202,14 @@ const save = {
 };
 Sfx.mute(save.muted);
 
-// 친구가 보낸 주소의 #vs-1234
-const friend = () => { const m = /^#vs-(\d{1,6})$/.exec(location.hash); return m ? Number(m[1]) : 0; };
+// 친구가 보낸 주소의 ?vs=1234 (예전 모양 #vs-1234 도 읽는다)
+const friend = () => { const m = /^#vs-(\d{1,6})$/.exec(location.hash) || /[?&]vs=(\d{1,6})(?:&|$)/.exec(location.search); return m ? Number(m[1]) : 0; };
+
+const ua = navigator.userAgent;
+const isPhone = window.matchMedia('(pointer: coarse)').matches;
+const framed = window.top !== window;
+const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const hasSheet = !framed && isPhone && typeof navigator.share === 'function';
 
 let W = 0;
 let H = 0;
@@ -1711,13 +1734,18 @@ function frame(now) {
 }
 
 /* 화면 전환 */
+function paintQr() {
+  $('qr').hidden = isPhone || window.innerWidth < 760 || !($('title').hidden === false || $('result').hidden === false);
+}
+window.addEventListener('resize', paintQr);
 function show(id) {
   for (const el of document.querySelectorAll('.panel')) el.hidden = el.id !== id;
+  paintQr();
 }
 
 let titleAt = 0.77;
 function placeTitle() {
-  const b = $('start').getBoundingClientRect();
+  const b = $('title').querySelector('.row').getBoundingClientRect();
   if (b.height) titleAt = Math.min(0.86, Math.max(0.7, (b.bottom + 64) / H));
 }
 window.addEventListener('resize', placeTitle);
@@ -1759,6 +1787,7 @@ function showResult() {
   $('record').textContent = vs ? (r.m > vs ? `친구(${fmt(vs)}m)를 넘었다!` : `친구까지 ${fmt(vs - r.m)}m`) : r.record ? '내 신기록!' : `최고 기록까지 ${fmt(save.best - r.m)}m`;
   $('stats').textContent = `${r.goal ? '' : `새해까지 ${fmt(Core.GOAL - r.m)}m · `}콤보 ${r.combo} · 엽전 ${r.coins}`;
   $('sent').textContent = '';
+  $('title-note').textContent = '';
   $('fortune').textContent = r.fortune;
   $('talisman').textContent = `탈${r.worry} 부적`;
   show('result');
@@ -1798,19 +1827,82 @@ function makeCard(r) {
 
 const shareText = (r) => {
   const line = r.goal ? `「${r.worry}」 따돌리고 ${fmt(r.m)}m, 새해 도착!` : `「${r.worry}」에게서 ${fmt(r.m)}m 도망치다 잡혔다.`;
-  return `[2027까지 튀어!] ${line}\n넌 몇 m까지 갈 수 있어?\n${PUBLIC_URL}#vs-${r.m}`;
+  return `[2027까지 튀어!] ${line}\n넌 몇 m까지 갈 수 있어?\n${PUBLIC_URL}?vs=${r.m}`;
 };
 
-// 휴대폰에서는 공유 창을, 그 밖에서는 복사. 둘 다 막히면 카드 화면에서 직접 복사한다.
-async function challenge() {
-  const text = shareText(lastRun);
-  if (window.top === window && navigator.share && window.matchMedia('(pointer: coarse)').matches) {
-    try { await navigator.share({ text }); return; } catch (e) { if (e.name === 'AbortError') return; }
-  }
+/* 보내기: 카카오 키가 있으면 카톡으로 바로, 없으면 휴대폰의 공유 창, 그것도 없으면 복사 */
+let kakaoReady = false;
+if (KAKAO_KEY && !framed && location.protocol === 'https:') {
+  const script = document.createElement('script');
+  script.src = 'https://t1.kakaocdn.net/kakao_js_sdk/2.8.5/kakao.min.js';
+  script.integrity = 'sha384-v6JKY3z4FUkWq21oZDHZe74YvuPk/WUrVLrDHTBojHXClOSa3iXy7sCXPY1jkFbj';
+  script.crossOrigin = 'anonymous';
+  script.onload = () => {
+    try { window.Kakao.init(KAKAO_KEY); kakaoReady = window.Kakao.isInitialized(); paintShare(); } catch { kakaoReady = false; }
+  };
+  document.head.append(script);
+}
+
+function paintShare() {
+  $('dare').textContent = kakaoReady ? '카톡으로 도전장 보내기' : hasSheet ? '친구에게 도전장 보내기' : '도전장 복사하기';
+  $('invite').textContent = kakaoReady ? '카톡으로 보내기' : hasSheet ? '친구에게 보내기' : '게임 주소 복사';
+  for (const id of ['dare', 'invite']) $(id).classList.toggle('kakao', kakaoReady);
+}
+
+async function copyText(text, note) {
   try {
     await navigator.clipboard.writeText(text);
-    $('sent').textContent = '도전장을 복사했어요. 단톡방에 붙여 넣으세요.';
-  } catch { openCard(); }
+    note.textContent = '복사했어요. 카톡에 붙여 넣으세요.';
+  } catch {
+    note.textContent = text;   // 복사가 막히면 길게 눌러 가져갈 수 있게 보여 준다
+  }
+}
+
+// run: 방금 한 판(도전장). 없으면 게임만 알린다.
+function share(run, note) {
+  const url = run ? `${PUBLIC_URL}?vs=${run.m}` : PUBLIC_URL;
+  const text = run ? shareText(run) : `[2027까지 튀어!] 올해의 액운에게서 새해까지 도망치기. 넌 몇 m?\n${url}`;
+  if (kakaoReady) {
+    const link = { mobileWebUrl: url, webUrl: url };
+    try {
+      window.Kakao.Share.sendDefault({
+        objectType: 'feed',
+        content: {
+          title: run ? (run.goal ? `「${run.worry}」 따돌리고 새해 도착!` : `「${run.worry}」에게서 ${fmt(run.m)}m 도망쳤다`) : '2027까지 튀어!',
+          description: run ? `${fmt(run.m)}m. 넌 더 멀리 갈 수 있어?` : '올해의 액운이 쫓아온다. 넌 몇 m?',
+          imageUrl: `${PUBLIC_URL}og.png`,
+          imageWidth: 1200,
+          imageHeight: 630,
+          link,
+        },
+        buttons: [{ title: run ? '기록 깨러 가기' : '해 보기', link }],
+      });
+      return;
+    } catch { /* 카카오가 거절하면 아래 방법으로 */ }
+  }
+  if (hasSheet) {
+    navigator.share({ text }).catch((e) => { if (e.name !== 'AbortError') copyText(text, note); });
+    return;
+  }
+  copyText(text, note);
+}
+
+/* 홈 화면에 추가 */
+let installEvent = null;
+window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvent = e; });
+window.addEventListener('appinstalled', () => { $('install').hidden = true; });
+function install() {
+  if (installEvent) {
+    installEvent.prompt();
+    installEvent = null;
+    return;
+  }
+  // 카카오톡 안에서는 추가할 수 없어서 기본 브라우저로 넘긴다
+  if (/KAKAOTALK/i.test(ua)) { location.href = `kakaotalk://web/openExternal?url=${encodeURIComponent(PUBLIC_URL)}`; return; }
+  $('title-note').textContent = /Instagram|FBAN|NAVER|Line\//i.test(ua) ? '메뉴에서 "다른 브라우저로 열기"를 누른 뒤 다시 눌러 주세요'
+    : /iPhone|iPad|iPod/.test(ua) ? '공유 버튼(네모에 화살표) → "홈 화면에 추가"'
+      : '브라우저 메뉴(⋮) → "홈 화면에 추가"';
+  placeTitle();
 }
 
 async function openCard() {
@@ -1865,7 +1957,11 @@ $('start').addEventListener('click', start);
 $('again').addEventListener('click', retry);
 $('change').addEventListener('click', showTitle);
 $('brag').addEventListener('click', openCard);
-$('dare').addEventListener('click', challenge);
+$('dare').addEventListener('click', () => share(lastRun, $('sent')));
+$('invite').addEventListener('click', () => share(null, $('title-note')));
+$('install').addEventListener('click', install);
+$('install').hidden = !isPhone || framed || standalone;
+paintShare();
 $('close').addEventListener('click', () => show('result'));
 $('copy').addEventListener('click', () => {
   const done = () => { $('copied').textContent = '복사했습니다. 단톡방에 붙여 넣으세요.'; };

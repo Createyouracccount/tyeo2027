@@ -1,0 +1,16 @@
+{
+  "name": "2027까지 튀어!",
+  "short_name": "2027 튀어",
+  "description": "올해의 액운에게서 새해까지 도망치는 한 손 게임",
+  "lang": "ko",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#100a2c",
+  "theme_color": "#1b1244",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
