@@ -42,6 +42,15 @@ button:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }
 button:focus-visible, input:focus-visible { outline: 3px solid #8dff9b; outline-offset: 2px; }
 .go { background: var(--gold); color: var(--ink); font-family: var(--display); font-size: 27px; padding: .5em 1.6em; width: 100%; max-width: 320px; }
 
+.starts { display: flex; gap: 8px; width: 100%; max-width: 340px; justify-content: center; }
+.starts .go { flex: 1; min-width: 0; padding-left: .4em; padding-right: .4em; }
+#daily { background: var(--red); font-family: var(--display); font-size: 17px; line-height: 1.15; padding: .2em .8em; white-space: nowrap; }
+#daily b { display: block; font-weight: 400; }
+#daily span { display: block; font-family: var(--body); font-size: 13px; }
+#daily:disabled { filter: grayscale(.7); cursor: default; }
+#daytag { justify-self: center; font-size: 13px; color: #6ee7ff; }
+#daytag[hidden] { display: none; }
+
 .panel { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: calc(16px + env(safe-area-inset-top, 0px)) 18px calc(16px + env(safe-area-inset-bottom, 0px)); text-align: center; overflow-y: auto; touch-action: pan-y; }
 .panel[hidden] { display: none; }
 #title { justify-content: flex-start; padding-top: calc(7vh + env(safe-area-inset-top, 0px)); background: linear-gradient(180deg, rgba(16, 10, 44, .72), rgba(16, 10, 44, .4) 50%, transparent 70%); }
@@ -97,7 +106,7 @@ button.kakao { background: #fee500; color: #191600; }
 .ranks b { flex: 1; font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .join { display: flex; gap: 6px; }
 .join button { font-size: 14px; white-space: nowrap; padding: .4em .8em; }
-.more { font-size: 13px; justify-self: center; padding: .25em .9em; }
+.more { font-size: 13px; justify-self: center; align-self: center; padding: .25em .9em; }
 .head { font-family: var(--display); font-size: 25px; }
 #league { background: rgba(8, 3, 24, .92); }
 #league-note:empty, #league-sent:empty { display: none; }
@@ -109,6 +118,10 @@ button.kakao { background: #fee500; color: #191600; }
 
 #mute { position: fixed; top: calc(10px + env(safe-area-inset-top, 0px)); left: 10px; z-index: 5; font-size: 12px; padding: .35em .8em; border-width: 2px; box-shadow: none; background: rgba(16, 10, 44, .75); }
 
+@media (max-height: 700px) {
+  #title { gap: 8px; }
+  #title .lead { font-size: 15px; }
+}
 @media (max-height: 640px) {
   .panel { gap: 8px; }
   #title { padding-top: calc(44px + env(safe-area-inset-top, 0px)); }
@@ -148,7 +161,7 @@ button.kakao { background: #fee500; color: #191600; }
     <div id="chips"></div>
     <input id="custom" maxlength="8" placeholder="직접 쓰기 (8자)" aria-label="액운 직접 쓰기" autocomplete="off">
   </div>
-  <button type="button" class="go" id="start">튀기 시작</button>
+  <div class="starts"><button type="button" class="go" id="start">튀기 시작</button><button type="button" id="daily"><b>오늘의 판</b><span id="daily-date"></span></button></div>
   <div class="row"><button type="button" id="invite">친구에게 보내기</button><button type="button" id="install" hidden>홈 화면에 추가</button><button type="button" id="friends" hidden>순위표</button></div>
   <p class="small" id="title-note" role="status"></p>
   <p class="small" id="versus"></p>
@@ -158,6 +171,7 @@ button.kakao { background: #fee500; color: #191600; }
 
 <div class="panel" id="result" hidden>
   <div class="sheet">
+    <p id="daytag" hidden></p>
     <p id="cause"></p>
     <p id="meters"></p>
     <p id="rank"></p>
@@ -187,7 +201,8 @@ button.kakao { background: #fee500; color: #191600; }
 
 <div class="panel" id="league" hidden>
   <div class="sheet">
-    <p class="head">우리 방 순위</p>
+    <p class="head" id="league-head">우리 방 순위</p>
+    <button type="button" class="more" id="league-tab">오늘의 판 순위 보기</button>
     <p class="small" id="league-note"></p>
     <ol class="ranks" id="league-list"></ol>
     <div class="join"><input id="rename" maxlength="8" placeholder="별명 (실명 말고)" aria-label="내 별명" autocomplete="off"><button type="button" id="rename-go">별명 저장</button></div>
@@ -214,6 +229,15 @@ const Core = (() => {
   const R = 32;           // 도는 반지름
   const START_Y = 200;
   const SAFE = 60;        // 이 높이(m) 아래에서는 떨어져도 되돌아온다
+  const ITEM = {
+    from: 110,            // 방패가 나오는 높이(m). 한 판에 하나뿐이다
+    space: 800,           // 아이템 사이 최소 거리
+    chance: 0.14,         // 그 뒤 주머니마다 자석·떡국이 나올 확률
+    catch: 32,
+    magnet: 6,            // 자석 시간(초)
+    slow: 4,              // 떡국 시간(초)
+    push: 90,             // 떡국을 먹으면 액운이 물러나는 거리
+  };
   const TUNE = {
     omega: [3.0, 4.9],    // 도는 속도: 처음 → 목표 높이
     catch: [56, 41],      // 붙잡히는 거리: 처음 → 목표 높이
@@ -248,6 +272,9 @@ const Core = (() => {
   function create(seed) {
     const g = {
       rand: rng(seed), t: 0, anchors: [], coins: [], events: [], nextId: 1,
+      // 아이템은 난수를 따로 써서 지형은 아이템이 있든 없든 같다
+      itemRand: rng((seed ^ 0x5eed5eed) >>> 0), items: [], itemY: 0,
+      shield: false, magnetT: 0, slowT: 0, leash: TUNE.leash, danger: false,
       top: START_Y, best: START_Y, tide: START_Y - 330, started: false, dead: false, deadT: 0, goal: false,
       combo: 0, maxCombo: 0, gauge: 0, mile: 0, got: 0,
       s: null,
@@ -301,13 +328,55 @@ const Core = (() => {
           g.coins.push({ id: g.nextId++, x: g.genX + (a.x - g.genX) * f, y: g.genY + (y - g.genY) * f + Math.sin(f * Math.PI) * 26, got: false });
         }
       }
+      const roll = [g.itemRand(), g.itemRand(), g.itemRand(), g.itemRand()];
+      if (m > ITEM.from && y - g.itemY > ITEM.space && (!g.itemY || roll[0] < ITEM.chance)) addItem(g, g.genX, g.genY, a.x, y, roll);
       prevType = type;
       g.genY = y;
       g.genX = a.x;
     }
   }
 
+  // 두 주머니를 잇는 길에서 옆으로 비켜 놓는다. 노려야 먹는다.
+  function addItem(g, x0, y0, x1, y1, r) {
+    const len = Math.hypot(x1 - x0, y1 - y0);
+    const off = 58 + r[1] * 20;
+    const px = -(y1 - y0) / len;
+    const py = (x1 - x0) / len;
+    const mx = (x0 + x1) / 2;
+    let side = r[2] < 0.5 ? -1 : 1;
+    if (mx + px * off * side < 30 || mx + px * off * side > W - 30) side = -side;
+    const kind = !g.itemY ? 'shield' : r[3] < 0.6 ? 'magnet' : 'soup';
+    g.items.push({ id: g.nextId++, x: clamp(mx + px * off * side, 30, W - 30), y: (y0 + y1) / 2 + py * off * side, kind, got: false });
+    g.itemY = y1;
+  }
+
   const emit = (g, type, data = {}) => g.events.push({ type, ...data });
+
+  function take(g, it) {
+    if (it.kind === 'shield') g.shield = true;
+    else if (it.kind === 'magnet') g.magnetT = ITEM.magnet;
+    else {
+      g.slowT = ITEM.slow;
+      g.tide -= ITEM.push;
+      g.leash = TUNE.leash + 160;
+    }
+    emit(g, 'item', { kind: it.kind, x: it.x, y: it.y });
+  }
+
+  // 방패: 액운을 물리고 가장 높았던 근처의 주머니로 되돌린다
+  function guard(g) {
+    const s = g.s;
+    g.shield = false;
+    g.danger = false;
+    g.combo = 0;
+    g.tide = Math.min(g.tide, g.top - g.leash);
+    s.anchor = null;
+    s.from = null;
+    s.mode = 'home';
+    s.flap = true;
+    s.target = g.anchors.find((a) => !a.gone && a.type !== 'rocket' && a.type !== 'lantern' && a.y >= g.top - 100) || null;
+    emit(g, 'shield', { x: s.x, y: s.y });
+  }
 
   function release(g) {
     const s = g.s;
@@ -347,6 +416,12 @@ const Core = (() => {
       if (first && g.combo > 0) charge(g, 0.075 + Math.min(g.combo, 6) * 0.008);
     }
     emit(g, 'capture', { x: a.x, y: a.y, kind: a.type, combo: g.combo, higher });
+    // 바짝 따라붙은 액운에게서 빠져나왔다
+    if (g.danger && a.y - g.tide > 110) {
+      g.danger = false;
+      charge(g, 0.1);
+      emit(g, 'clutch', { x: a.x, y: a.y });
+    }
   }
 
   function charge(g, amount) {
@@ -359,6 +434,7 @@ const Core = (() => {
     if (s.anchor) { s.anchor.gone = true; s.anchor = null; }
     s.mode = 'boost';
     s.kind = kind;
+    g.danger = false;
     s.boostT = kind === 'fever' ? 2.3 : 0.6;
     s.vx = 0;
     s.vy = kind === 'fever' ? 900 : 820;
@@ -407,6 +483,9 @@ const Core = (() => {
     g.events.length = 0;
     if (g.dead) { g.deadT += dt; return g.events; }
     g.t += dt;
+    g.magnetT = Math.max(0, g.magnetT - dt);
+    g.slowT = Math.max(0, g.slowT - dt);
+    if (!g.slowT) g.leash = Math.max(TUNE.leash, g.leash - 90 * dt);   // 떡국이 끝나면 서서히 다시 붙는다
     for (const a of g.anchors) if (a.type === 'kite') a.x = a.base + Math.sin(g.t * 1.5 + a.phase) * a.amp;
 
     const s = g.s;
@@ -456,6 +535,7 @@ const Core = (() => {
         s.mode = 'home';
         s.target = g.last;
         g.combo = 0;
+        g.danger = false;
         emit(g, 'rescue', { x: s.x, y: s.y });
       }
     } else if (s.mode === 'boost') {
@@ -480,7 +560,7 @@ const Core = (() => {
     }
 
     // 엽전. 불꽃 모드에서는 끌어당긴다.
-    const magnet = s.mode === 'boost' || s.mode === 'home' ? 90 : 27;
+    const magnet = g.magnetT ? 125 : s.mode === 'boost' || s.mode === 'home' ? 90 : 27;
     for (const c of g.coins) {
       if (c.got || Math.abs(c.y - s.y) > magnet) continue;
       if (Math.hypot(c.x - s.x, c.y - s.y) < magnet) {
@@ -488,6 +568,14 @@ const Core = (() => {
         g.got += 1;
         charge(g, 0.028);
         emit(g, 'coin', { x: c.x, y: c.y });
+      }
+    }
+
+    for (const it of g.items) {
+      if (it.got || Math.abs(it.y - s.y) > ITEM.catch) continue;
+      if (Math.hypot(it.x - s.x, it.y - s.y) < ITEM.catch) {
+        it.got = true;
+        take(g, it);
       }
     }
 
@@ -506,20 +594,24 @@ const Core = (() => {
 
     // 액운
     if (g.started && g.top > START_Y && s.mode !== 'boost' && s.mode !== 'home') {
-      const speed = mix(TUNE.tide, progress(g)) * (g.goal ? 0.8 : 1);
+      const speed = mix(TUNE.tide, progress(g)) * (g.goal ? 0.8 : 1) * (g.slowT ? 0.25 : 1);
       g.tide += speed * dt;
     }
-    if (g.started && !g.goal) g.tide = Math.max(g.tide, g.top - TUNE.leash);
-    if (g.started && s.mode !== 'boost' && s.mode !== 'home' && s.y < g.tide - 4) die(g, 'tide');
+    if (g.started && !g.goal) g.tide = Math.max(g.tide, g.top - g.leash);
+    if (g.started && s.mode !== 'boost' && s.mode !== 'home') {
+      if (s.y - g.tide < 55) g.danger = true;
+      if (s.y < g.tide - 4) { if (g.shield) guard(g); else die(g, 'tide'); }
+    }
 
     generate(g);
     const floor = g.tide - 160;
     if (g.anchors.length && g.anchors[0].y < floor && g.anchors[0] !== s.anchor) g.anchors.shift();
     if (g.coins.length && g.coins[0].y < floor) g.coins.shift();
+    if (g.items.length && g.items[0].y < floor) g.items.shift();
     return g.events;
   }
 
-  return { W, M, R, G, V, GOAL, START_Y, TUNE, MILESTONES, create, step, predict, meters, catchRadius, omega, period, rng };
+  return { W, M, R, G, V, GOAL, START_Y, TUNE, ITEM, MILESTONES, create, step, predict, meters, catchRadius, omega, period, rng };
 })();
 
 // 모든 그림은 코드로 그린다. 각 함수는 원점에 물건 하나를 월드 단위(아래가 +y)로 그린다.
@@ -840,6 +932,72 @@ const Art = (() => {
     c.restore();
   }
 
+  /* 아이템. icon은 반지름 16 안에 그린다. */
+  function icon(c, kind) {
+    c.save();
+    c.lineCap = 'butt';
+    c.lineJoin = 'round';
+    if (kind === 'magnet') {
+      c.lineWidth = 8;
+      c.strokeStyle = '#ff4757';
+      c.beginPath();
+      c.arc(0, -1, 8, 0, Math.PI);
+      c.stroke();
+      c.beginPath();
+      c.moveTo(-8, -1);
+      c.lineTo(-8, -8);
+      c.moveTo(8, -1);
+      c.lineTo(8, -8);
+      c.stroke();
+      c.fillStyle = '#9aa3b5';
+      c.fillRect(-12, -14, 8, 6);
+      c.fillRect(4, -14, 8, 6);
+    } else if (kind === 'shield') {
+      c.beginPath();
+      c.moveTo(0, -14);
+      c.lineTo(13, -9);
+      c.quadraticCurveTo(12, 8, 0, 15);
+      c.quadraticCurveTo(-12, 8, -13, -9);
+      c.closePath();
+      paint(c, '#4aa8ff', 2.6);
+      label(c, '福', 0, 1, 14, '#fff');
+    } else {
+      c.fillStyle = '#d12a3a';
+      c.beginPath();
+      c.moveTo(-14, -1);
+      c.quadraticCurveTo(-11, 13, 0, 13);
+      c.quadraticCurveTo(11, 13, 14, -1);
+      c.closePath();
+      c.fill();
+      for (const [x, y] of [[-7, -3], [2, -5], [8, -2]]) {
+        ellipse(c, x, y, 6, 3.5, 0.3);
+        paint(c, '#fff', 1.2, '#b9a98c');
+      }
+      c.strokeStyle = '#c9b9a0';
+      c.lineWidth = 2;
+      c.lineCap = 'round';
+      for (const x of [-5, 5]) {
+        c.beginPath();
+        c.moveTo(x, -9);
+        c.quadraticCurveTo(x + 5, -13, x, -17);
+        c.stroke();
+      }
+    }
+    c.restore();
+  }
+
+  function item(c, kind, t) {
+    c.save();
+    c.translate(0, Math.sin(t * 3) * 3);
+    circle(c, 0, 0, 25 + Math.sin(t * 5) * 1.5);
+    c.fillStyle = 'rgba(255,230,109,.28)';
+    c.fill();
+    circle(c, 0, 0, 20);
+    paint(c, '#fff3df', 3);
+    icon(c, kind);
+    c.restore();
+  }
+
   /* 액운 괴물. 화면 좌표로 그린다. top은 물결 윗선의 화면 y. */
   function monster(c, { W, H, top, t, s, lookX, lookY, words, hungry, name }) {
     const wave = (x) => top + Math.sin(x * 0.028 / s + t * 3.1) * 7 * s + Math.sin(x * 0.011 / s - t * 1.9) * 9 * s;
@@ -1094,7 +1252,7 @@ const Art = (() => {
     c.globalAlpha = 1;
   }
 
-  return { INK, FONT, label, circle, sheep, flame, pouch, tangerine, rocket, kite, lantern, coin, monster, sky, skyColors, stars, heaven, city, clouds };
+  return { INK, FONT, label, circle, icon, item, sheep, flame, pouch, tangerine, rocket, kite, lantern, coin, monster, sky, skyColors, stars, heaven, city, clouds };
 })();
 
 // 음원 파일 없이 소리를 만든다. 첫 터치 뒤에만 켜진다.
@@ -1201,6 +1359,11 @@ const Sfx = (() => {
       [0, 2, 3, 5, 7, 5, 7, 10].forEach((n, i) => tone(PENTA[n], { at: 0.25 + i * 0.13, dur: 0.34, vol: 0.22, type: 'square' }));
     },
     music(next_) { mood = { ...mood, ...next_ }; },
+    ready() { tone(523.25, { type: 'square', dur: 0.1, vol: 0.13 }); tone(1046.5, { at: 0.34, type: 'square', dur: 0.24, vol: 0.18 }); },
+    cheer(combo) { [0, 2, 4, 7].forEach((n, i) => tone(PENTA[Math.min(n + (combo >= 8 ? 3 : 0), 10)], { at: i * 0.045, dur: 0.14, vol: 0.14, type: 'square' })); },
+    clutch() { tone(440, { to: 1760, dur: 0.45, vol: 0.2, type: 'sine' }); noise({ dur: 0.45, vol: 0.14, freq: 5000, to: 900, type: 'highpass' }); },
+    item() { [5, 7, 9].forEach((n, i) => tone(PENTA[n], { at: i * 0.05, dur: 0.2, vol: 0.2, type: 'square' })); },
+    shield() { tone(150, { to: 900, dur: 0.3, vol: 0.3, type: 'square' }); noise({ dur: 0.3, vol: 0.28, freq: 2500, to: 500 }); api.bell(); },
   };
 
   // 8마디가 아니라 16칸짜리 짧은 반복. 직접 만든 가락이다.
@@ -1238,6 +1401,23 @@ let rankError = '';
 let rankAsk = 0;                  // 늦게 온 응답을 버리기 위한 번호
 let leagueFrom = 'title';
 const me = { player: '', name: '', room: '', invited: false };
+let rankDay = '';                 // 오늘의 판 순위를 보는 중이면 그 날짜
+
+// 오늘의 판 순위는 방 번호와 날짜로 만든 다른 방에 쌓는다 (서버 규칙은 그대로)
+function dayRoom(room, day) {
+  let h = 2166136261;
+  for (const ch of `${room}:${day}`) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0;
+  return h.toString(36).padStart(6, '0').slice(-6);
+}
+const boardRoom = () => (rankDay ? dayRoom(me.room, rankDay) : me.room);
+const boardBest = () => (rankDay ? dayBest(rankDay) : save.best);
+function showBoard(day) {
+  if (rankDay === day) return;
+  rankDay = day;
+  rankRows = [];
+  rankError = '';
+  rankAsk += 1;
+}
 
 const rankCode = (n) => Array.from(crypto.getRandomValues(new Uint8Array(n)), (b) => 'abcdefghijklmnopqrstuvwxyz0123456789'[b % 36]).join('');
 
@@ -1252,7 +1432,8 @@ function initRank() {
   $('join-go').addEventListener('click', () => joinRoom($('nick')));
   $('rename-go').addEventListener('click', () => joinRoom($('rename')));
   $('board-more').addEventListener('click', () => openLeague('result'));
-  $('friends').addEventListener('click', () => openLeague('title'));
+  $('friends').addEventListener('click', () => { showBoard(''); openLeague('title'); });
+  $('league-tab').addEventListener('click', () => { showBoard(rankDay ? '' : todayKey()); paintRank(); syncRank(); });
   $('league-close').addEventListener('click', closeLeague);
   $('league-invite').addEventListener('click', () => share(null, $('league-sent')));
   $('league-leave').addEventListener('click', leaveRoom);
@@ -1284,9 +1465,10 @@ async function syncRank() {
   if (!rankServer || !me.room) return;
   const ask = ++rankAsk;
   try {
-    const mine = { p_room: me.room, p_player: me.player };
-    const rows = me.name && save.best > 0
-      ? await rankCall('submit_score', { ...mine, p_name: me.name, p_best: Math.min(save.best, 100000) })
+    const mine = { p_room: boardRoom(), p_player: me.player };
+    const best = boardBest();
+    const rows = me.name && best > 0
+      ? await rankCall('submit_score', { ...mine, p_name: me.name, p_best: Math.min(best, 100000) })
       : await rankCall('get_board', mine);
     if (ask !== rankAsk) return;
     rankRows = rows;
@@ -1308,8 +1490,10 @@ function paintRank() {
   if (!on) return;
   const mine = rankRows.findIndex((r) => r.me);
   const named = !!me.name && mine >= 0;
+  const where = rankDay ? '오늘의 판' : '우리 방';
   $('board-title').textContent = rankError
-    || (named ? (rankRows.length === 1 ? '아직 나 혼자예요. 친구를 불러 보세요' : `우리 방 ${mine + 1}위 · ${rankRows.length}명`) : rankRows.length ? `친구 ${rankRows.length}명이 겨루는 중` : '친구와 순위를 겨뤄요');
+    || (named ? (rankRows.length === 1 ? (rankDay ? '오늘의 판에는 아직 나 혼자예요' : '아직 나 혼자예요. 친구를 불러 보세요') : `${where} ${mine + 1}위 · ${rankRows.length}명`)
+      : rankRows.length ? `친구 ${rankRows.length}명이 ${rankDay ? '오늘의 판을 했어요' : '겨루는 중'}` : rankDay ? '오늘의 판을 친구와 겨뤄요' : '친구와 순위를 겨뤄요');
   // 위에서 세 명. 내가 그 밖이면 셋째 자리에 내 순위를 보여 준다
   const top = rankRows.map((r, i) => [r, i]).slice(0, 3);
   if (mine > 2) top[2] = [rankRows[mine], mine];
@@ -1317,6 +1501,8 @@ function paintRank() {
   $('join').hidden = !!me.name && !!me.room;
   $('board-more').hidden = !named;
 
+  $('league-head').textContent = rankDay ? `${dayLabel(rankDay)} 오늘의 판 순위` : '우리 방 순위';
+  $('league-tab').textContent = rankDay ? '전체 기록 보기' : '오늘의 판 순위 보기';
   $('league-note').textContent = rankError || (rankRows.length ? '' : '아직 기록이 없어요. 한 판 하고 친구를 불러 보세요.');
   $('league-list').innerHTML = rankRows.map(rankLine).join('');
   $('league-leave').hidden = !me.room;
@@ -1349,7 +1535,10 @@ function closeLeague() {
 
 async function leaveRoom() {
   try {
-    if (me.name) await rankCall('leave_room', { p_room: me.room, p_player: me.player });
+    if (me.name) {
+      await rankCall('leave_room', { p_room: me.room, p_player: me.player });
+      await rankCall('leave_room', { p_room: dayRoom(me.room, todayKey()), p_player: me.player });
+    }
   } catch {
     $('league-sent').textContent = '지금은 나갈 수 없어요. 잠시 뒤에 다시 눌러 주세요.';
     return;
@@ -1370,6 +1559,7 @@ async function leaveRoom() {
 function inviteUrl(run) {
   const q = [];
   if (run) q.push(`vs=${run.m}`);
+  if (run && run.day) q.push(`d=${run.day}`);
   if (rankServer) {
     if (!me.room) { me.room = rankCode(6); store.set('room', me.room); }
     q.push(`room=${me.room}`);
@@ -1413,6 +1603,9 @@ Sfx.mute(save.muted);
 
 // 친구가 보낸 주소의 ?vs=1234 (예전 모양 #vs-1234 도 읽는다)
 const friend = () => { const m = /^#vs-(\d{1,6})$/.exec(location.hash) || /[?&]vs=(\d{1,6})(?:&|$)/.exec(location.search); return m ? Number(m[1]) : 0; };
+const friendDay = () => { const m = /[?&]d=(\d{8})(?:&|$)/.exec(location.search); return m ? m[1] : ''; };
+// 지형이 같은 기록끼리만 겨룬다
+const rival = (day) => (friendDay() === day ? friend() : 0);
 
 const ua = navigator.userAgent;
 const isPhone = window.matchMedia('(pointer: coarse)').matches;
@@ -1459,6 +1652,18 @@ let banner = null;
 let squash = 0;
 let autoWait = 0;
 let lastRun = null;
+let daily = '';          // 오늘의 판을 하는 중이면 날짜(YYYYMMDD)
+let slowmo = 0;
+let ready = null;        // 시작할 때의 준비-튀어
+let shout = null;        // 콤보 외침
+let scorePop = 0;
+const SHOUTS = [[12, '전설의 손!'], [8, '신들렸다!'], [5, '불붙었다!'], [3, '좋아!']];
+const ITEM_LABEL = { shield: '방패', magnet: '자석', soup: '떡국' };
+const ITEM_SAY = { shield: ['방패 획득!', '한 번은 살려 줍니다'], magnet: ['자석!', '엽전이 빨려 옵니다'], soup: ['떡국 한 그릇!', '액운이 느려집니다'] };
+// 오늘의 판: 한국 날짜를 씨앗으로 써서 그날은 모두 같은 지형이다
+const todayKey = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10).replace(/-/g, '');
+const dayLabel = (k) => `${Number(k.slice(4, 6))}/${Number(k.slice(6))}`;
+const dayBest = (k) => { const d = store.get('day', null); return d && d.key === k ? d.best : 0; };
 let prevBest = save.best;
 const snow = Array.from({ length: calm ? 25 : 70 }, () => ({ x: Math.random(), y: Math.random(), r: 0.8 + Math.random() * 2, v: 0.02 + Math.random() * 0.05, p: Math.random() * 6 }));
 
@@ -1481,9 +1686,14 @@ function nearMiss() {
 }
 
 const newSeed = () => (Math.random() * 1e9) >>> 0;
-function reset(mode) {
-  game = Core.create(newSeed());
+function reset(mode, day = '') {
+  daily = day;
+  game = Core.create(day ? Number(day) : newSeed());
   screen = mode;
+  slowmo = 0;
+  ready = null;
+  shout = null;
+  scorePop = 0;
   fx = [];
   texts = [];
   trail = [];
@@ -1493,7 +1703,7 @@ function reset(mode) {
   goalMix = 0;
   tap = false;
   autoWait = 0;
-  prevBest = save.best;
+  prevBest = day ? dayBest(day) : save.best;
   camTop = game.s.y + (H * 0.62) / S;
 }
 
@@ -1528,7 +1738,6 @@ function onEvent(e) {
     sound('release');
     squash = -0.3;
     burst(e.x, e.y, ['#fff', '#ffd9a0'], 7, 90, 3, 0);
-    if (real && e.quick && game.combo >= 3) say(e.x, e.y + 34, game.combo >= 10 ? '신들림!' : game.combo >= 6 ? '미쳤다!' : '좋아!', '#ffe66d', 20);
   } else if (e.type === 'capture') {
     sound('capture', e.combo);
     squash = 0.34;
@@ -1536,11 +1745,17 @@ function onEvent(e) {
     if (a) a.pop = 1;
     ring(e.x, e.y, e.combo >= 6 ? '#ff5a6a' : '#ffe66d');
     burst(e.x, e.y, ['#ffce3a', '#fff', '#ff5a6a'], 10 + Math.min(e.combo, 10), 190);
-    if (e.combo >= 2) say(e.x, e.y + 52, `x${e.combo}`, e.combo >= 6 ? '#ff7a85' : '#fff', 22 + Math.min(e.combo, 10));
+    if (e.combo === 2) say(e.x, e.y + 52, 'x2', '#fff', 24);
+    if (e.combo >= 3 && e.higher) {
+      shout = { n: e.combo, word: SHOUTS.find(([at]) => e.combo >= at)[1], age: 0 };
+      if (e.combo === 5 || e.combo === 8 || e.combo === 12) sound('cheer', e.combo);
+    }
+    if (e.higher) scorePop = 1;
     if (real && e.combo >= 4) { freeze = 0.04; shake = Math.max(shake, 3); }
     buzz(8);
   } else if (e.type === 'coin') {
     sound('coin');
+    if (game.magnetT) fx.push({ pull: true, x: e.x, y: e.y, vx: 0, vy: 0, g: 0, life: 0.28, age: 0, color: '#ffe66d', size: 7 });
     burst(e.x, e.y, ['#ffe66d', '#fff'], 6, 110, 2.6, 0);
   } else if (e.type === 'wall') {
     sound('wall');
@@ -1567,6 +1782,28 @@ function onEvent(e) {
     burst(e.x, e.y, ['#ff5a3c', '#ffce3a', '#3b6fe0'], 24, 220);
     say(e.x, e.y + 30, '등이 터졌다!', '#ff9a7a', 20);
     shake = 7;
+  } else if (e.type === 'clutch') {
+    if (real) { slowmo = 0.5; flash = calm ? 0 : 0.25; flashColor = '#9fefff'; }
+    sound('clutch');
+    say(e.x, e.y + 78, '아슬아슬!', '#6ee7ff', 30);
+    ring(e.x, e.y, '#6ee7ff', 20, 116);
+    burst(e.x, e.y, ['#6ee7ff', '#fff', '#ffe66d'], 22, 240);
+    buzz([15, 30, 15]);
+  } else if (e.type === 'item') {
+    sound('item');
+    if (real) announce(...ITEM_SAY[e.kind]);
+    ring(e.x, e.y, '#fff', 16, 84);
+    burst(e.x, e.y, ['#fff', '#ffe66d', '#6cc4ff'], 18, 200);
+    buzz(25);
+  } else if (e.type === 'shield') {
+    sound('shield');
+    if (real) announce('방패가 막았다!', '한 번 더!');
+    shake = 11;
+    flash = calm ? 0 : 0.55;
+    flashColor = '#6cc4ff';
+    ring(e.x, e.y, '#6cc4ff', 20, 140);
+    burst(e.x, e.y, ['#6cc4ff', '#fff'], 34, 300, 5);
+    buzz([30, 40, 30]);
   } else if (e.type === 'milestone') {
     sound(e.at === 1500 ? 'bell' : 'milestone');
     announce(e.name, `${fmt(e.at)}m`);
@@ -1592,8 +1829,11 @@ function onEvent(e) {
 
 function finish() {
   const m = Core.meters(game.best);
-  lastRun = { m, goal: game.goal, combo: game.maxCombo, coins: game.got, worry: save.worry, record: m > save.best, fortune: FORTUNES[(game.anchors.at(-1).id + m) % FORTUNES.length] };
-  save.best = Math.max(save.best, m);
+  // 오늘의 판은 지형을 외울 수 있어서 평소 최고 기록과 따로 남긴다
+  const before = daily ? dayBest(daily) : save.best;
+  lastRun = { m, day: daily, goal: game.goal, combo: game.maxCombo, coins: game.got, worry: save.worry, record: m > before, fortune: FORTUNES[(game.anchors.at(-1).id + m) % FORTUNES.length] };
+  if (daily) store.set('day', { key: daily, best: Math.max(before, m) });
+  else save.best = Math.max(save.best, m);
   save.plays += 1;
   store.set('best', save.best);
   store.set('plays', save.plays);
@@ -1619,9 +1859,12 @@ function update(dt) {
   squash *= Math.pow(0.0005, dt);
   if (banner) { banner.age += dt; if (banner.age > (banner.big ? 3 : 1.7)) banner = null; }
 
+  scorePop = Math.max(0, scorePop - dt * 5);
+  if (shout) { shout.age += dt; if (shout.age > 0.75) shout = null; }
+  if (ready) { ready.age += dt; if (ready.age > 0.85 || game.started) ready = null; }
   if (freeze > 0) freeze -= dt;
   else {
-    acc += dt;
+    acc += slowmo > 0 && !calm ? dt * 0.35 : dt;
     while (acc >= 1 / 120) {
       acc -= 1 / 120;
       const input = screen === 'title' ? autoplay(1 / 120) : tap;
@@ -1630,6 +1873,7 @@ function update(dt) {
       nearMiss();
     }
   }
+  slowmo = Math.max(0, slowmo - dt);
   if (screen === 'title' && (game.dead || Core.meters(game.best) > 320)) reset('title');
 
   const s = game.s;
@@ -1650,6 +1894,7 @@ function update(dt) {
   for (const p of fx) {
     p.age += dt;
     if (p.ring) continue;
+    if (p.pull) { const k = Math.min(1, dt * 16); p.x += (s.x - p.x) * k; p.y += (s.y - p.y) * k; continue; }
     p.vy -= p.g * dt;
     p.x += p.vx * dt;
     p.y += p.vy * dt;
@@ -1719,8 +1964,8 @@ function draw() {
   }
 
   if (screen !== 'title') {
-    heightLine(prevBest, '내 기록', '#ffe66d');
-    heightLine(friend(), '친구 기록', '#6ee7ff');
+    heightLine(prevBest, daily ? '오늘 내 기록' : '내 기록', '#ffe66d');
+    heightLine(rival(daily), '친구 기록', '#6ee7ff');
     heightLine(Core.GOAL, '새해', '#ffffff');
   }
 
@@ -1781,6 +2026,30 @@ function draw() {
     if (y > -20 && y < H + 20) at(c.x, c.y, 1, () => Art.coin(ctx, time, c.id));
   }
 
+  for (const it of game.items) {
+    if (it.got) continue;
+    const y = sy(it.y);
+    if (y < -40 || y > H + 40) continue;
+    at(it.x, it.y, 1, () => Art.item(ctx, it.kind, time + it.id));
+    Art.label(ctx, ITEM_LABEL[it.kind], sx(it.x), y + 34 * S, 14 * S, '#fff', 4 * S);
+  }
+
+  // 불꽃으로 솟을 때의 속도선
+  if (!calm && !game.dead && s.mode === 'boost') {
+    ctx.strokeStyle = 'rgba(255,255,255,.3)';
+    ctx.lineWidth = 3 * S;
+    ctx.lineCap = 'round';
+    for (let i = 0; i < 18; i++) {
+      const x = offX + ((i * 137) % Core.W) * S;
+      if (Math.abs(x - sx(s.x)) < 55 * S) continue;
+      const y = ((time * (900 + i * 37) + i * 211) % (H + 200)) - 100;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x, y + (50 + (i % 4) * 22) * S);
+      ctx.stroke();
+    }
+  }
+
   // 꼬리
   for (let i = 1; i < trail.length; i++) {
     const a = trail[i - 1];
@@ -1806,6 +2075,22 @@ function draw() {
       ctx.scale(1 + squash * 0.6, 1 - squash * 0.6);
       Art.sheep(ctx, { t: time, face, dir: vx < -20 ? -1 : 1, kick: s.mode === 'orbit' ? 0.45 : 1 });
     });
+    if (game.shield) {
+      ctx.save();
+      ctx.setLineDash([9 * S, 7 * S]);
+      ctx.lineDashOffset = -time * 40;
+      ctx.strokeStyle = '#6cc4ff';
+      ctx.lineWidth = 4 * S;
+      Art.circle(ctx, sx(s.x), sy(s.y), 32 * S);
+      ctx.stroke();
+      ctx.restore();
+    }
+    if (game.magnetT) {
+      ctx.strokeStyle = `rgba(255,230,109,${0.22 + Math.sin(time * 9) * 0.1})`;
+      ctx.lineWidth = 3 * S;
+      Art.circle(ctx, sx(s.x), sy(s.y), (70 + ((time * 90) % 55)) * S);
+      ctx.stroke();
+    }
   }
 
   for (const p of fx) {
@@ -1837,8 +2122,17 @@ function draw() {
     lookX: sx(s.x), lookY: sy(s.y),
     words: [save.worry, save.worry, '마감', '잔소리', save.worry, '알람'],
     hungry: game.dead ? 1 : Math.max(0, Math.min(1, (200 - gap) / 200)),
-    name: save.worry,
+    name: top > H - 30 && screen === 'play' ? '' : save.worry,   // 아래 경고 글과 겹치지 않게
   });
+  // 떡국을 먹으면 액운이 얼어붙은 빛이 된다
+  if (game.slowT && screen === 'play') {
+    const frost = ctx.createLinearGradient(0, top - 30 * S, 0, top + 50 * S);
+    frost.addColorStop(0, 'rgba(150,215,255,0)');
+    frost.addColorStop(1, 'rgba(150,215,255,.32)');
+    ctx.fillStyle = frost;
+    ctx.fillRect(0, top - 30 * S, W, H - top + 30 * S);
+    if (top <= H - 30) Art.label(ctx, '느려짐', W / 2 + 120 * S, top - 22 * S, 17 * S, '#dff2ff', 5 * S);
+  }
   // 화면 밖에 있을 때는 아래쪽에 경고 빛
   if (screen === 'play' && game.started && top > H - 30 && !game.goal) {
     const glow = ctx.createLinearGradient(0, H - 70, 0, H);
@@ -1846,7 +2140,7 @@ function draw() {
     glow.addColorStop(1, `rgba(140,40,210,${0.45 + Math.sin(time * 6) * 0.15})`);
     ctx.fillStyle = glow;
     ctx.fillRect(0, H - 70, W, 70);
-    if (!game.dead) Art.label(ctx, `▼ ${save.worry} ${fmt(gap / Core.M)}m 아래`, W / 2, H - 22, 14 * Math.max(0.9, Math.min(1.2, S)), '#e7c4ff', 4);
+    if (!game.dead) Art.label(ctx, `▼ ${save.worry} ${fmt(gap / Core.M)}m 아래${game.slowT ? ' · 느려짐' : ''}`, W / 2, H - 22, 14 * Math.max(0.9, Math.min(1.2, S)), '#e7c4ff', 4);
   }
 
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -1870,11 +2164,21 @@ function hud(m) {
   const u = Math.min(1.25, Math.max(0.85, S));
   const top = safeTop + 14 * u;
   const cx = W / 2;
-  Art.label(ctx, `${fmt(m)}m`, cx, top + 26 * u, 46 * u, '#fff', 8 * u);
-  Art.label(ctx, game.goal ? `새해 +${fmt(m - Core.GOAL)}m` : `새해까지 ${fmt(Core.GOAL - m)}m`, cx, top + 62 * u, 15 * u, '#ffe9a8', 4 * u);
+  ctx.font = `${46 * u}px ${Art.FONT}`;
+  const tw = ctx.measureText(`${fmt(m)}m`).width;
+  ctx.fillStyle = 'rgba(16,10,44,.72)';
+  ctx.strokeStyle = Art.INK;
+  ctx.lineWidth = 3 * u;
+  ctx.beginPath();
+  ctx.roundRect(cx - tw / 2 - 16 * u, top, tw + 32 * u, 54 * u, 16 * u);
+  ctx.fill();
+  ctx.stroke();
+  Art.label(ctx, `${fmt(m)}m`, cx, top + 28 * u, 46 * u * (1 + scorePop * 0.16), '#ffe66d', 8 * u);
+  const left = game.goal ? `새해 +${fmt(m - Core.GOAL)}m` : `새해까지 ${fmt(Core.GOAL - m)}m`;
+  Art.label(ctx, daily ? `오늘의 판 · ${left}` : left, cx, top + 68 * u, 15 * u, '#ffe9a8', 4 * u);
   // 불꽃 게이지
   const gw = 150 * u;
-  const gy = top + 76 * u;
+  const gy = top + 81 * u;
   ctx.fillStyle = 'rgba(20,8,40,.65)';
   ctx.beginPath();
   ctx.roundRect(cx - gw / 2, gy, gw, 9 * u, 5 * u);
@@ -1911,7 +2215,7 @@ function hud(m) {
   Art.circle(ctx, bx, y1 - 10 * u, 8 * u);
   ctx.fill();
   if (prevBest) { ctx.fillStyle = '#ffe66d'; ctx.fillRect(bx - 8 * u, yOf(prevBest) - 1.5, 16 * u, 3); }
-  if (friend()) { ctx.fillStyle = '#6ee7ff'; ctx.fillRect(bx - 8 * u, yOf(friend()) - 1.5, 16 * u, 3); }
+  if (rival(daily)) { ctx.fillStyle = '#6ee7ff'; ctx.fillRect(bx - 8 * u, yOf(rival(daily)) - 1.5, 16 * u, 3); }
   ctx.fillStyle = '#ff4757';
   Art.circle(ctx, bx, yOf(m), 6 * u);
   ctx.fill();
@@ -1922,6 +2226,43 @@ function hud(m) {
   else if (save.best < 120 && m < 60) hint = '점선이 다음 주머니를 향할 때 톡!';
   else if (save.best < 200 && m >= 60 && m < 130) hint = '빗나가면 공중에서 한 번 더 톡!';
   if (hint && !game.dead) Art.label(ctx, hint, cx, H * 0.84, 19 * u * (1 + Math.sin(time * 5) * 0.03), '#fff', 6 * u);
+
+  // 가지고 있는 아이템
+  const held = [['shield', game.shield ? 1 : 0], ['magnet', game.magnetT / Core.ITEM.magnet], ['soup', game.slowT / Core.ITEM.slow]].filter(([, k]) => k > 0);
+  held.forEach(([kind, k], i) => {
+    const x = offX + 12 + 23 * u;
+    const y = safeTop + 52 + 23 * u + i * 54 * u;
+    ctx.fillStyle = 'rgba(16,10,44,.85)';
+    Art.circle(ctx, x, y, 23 * u);
+    ctx.fill();
+    ctx.strokeStyle = kind === 'shield' ? '#6cc4ff' : '#ffe66d';
+    ctx.lineWidth = 4 * u;
+    ctx.beginPath();
+    ctx.arc(x, y, 23 * u, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, k));
+    ctx.stroke();
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(u, u);
+    Art.icon(ctx, kind);
+    ctx.restore();
+  });
+
+  if (shout && !game.dead) {
+    const k = Math.min(1, shout.age * 8);
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, Math.min(1, (0.75 - shout.age) * 4)) * 0.92;
+    ctx.translate(cx, banner ? H * 0.43 : Math.max(H * 0.23, top + 130 * u));
+    ctx.rotate(-0.08);
+    ctx.scale(1.5 - 0.5 * k, 1.5 - 0.5 * k);
+    Art.label(ctx, `${shout.n} 콤보!`, 0, 0, 40 * u, '#fff', 9 * u);
+    Art.label(ctx, shout.word, 20 * u, 36 * u, 23 * u, shout.n >= 8 ? '#ff4757' : '#ffe66d', 7 * u);
+    ctx.restore();
+  }
+  if (ready) {
+    const go = ready.age > 0.34;
+    const k = Math.min(1, (go ? ready.age - 0.34 : ready.age) * 8);
+    Art.label(ctx, go ? '튀어!' : '준비…', cx, H * 0.36, (go ? 66 : 40) * u * (1.4 - 0.4 * k), go ? '#ff4757' : '#fff', 11 * u);
+  }
 
   if (banner) {
     const k = Math.min(1, banner.age * 6);
@@ -2008,14 +2349,21 @@ function paintTitle() {
   $('notice').textContent = closed ? notice || '잠시 쉬는 중이에요. 곧 다시 열어요.' : notice;
   $('start').disabled = closed;
   $('start').textContent = closed ? '쉬는 중' : '튀기 시작';
+  $('daily').disabled = closed;
+  $('daily-date').textContent = dayLabel(todayKey());
   const custom = $('custom').value.trim();
   $('chips').innerHTML = WORRIES.map((w) => `<button type="button" class="chip" data-worry="${esc(w)}" aria-pressed="${!custom && w === save.worry}">${esc(w)}</button>`).join('');
   placeTitle();
 }
 
 function paintVersus() {
+  const vs = friend();
+  const day = friendDay();
   $('versus').textContent = rankServer && me.invited ? '친구 방에 초대! 한 판 하고 순위에 올라요'
-    : friend() ? `친구 기록 ${fmt(friend())}m. 넘어 보세요!` : '';
+    : !vs ? ''
+      : !day ? `친구 기록 ${fmt(vs)}m. 넘어 보세요!`
+        : day === todayKey() ? `친구의 오늘의 판 ${fmt(vs)}m. 「오늘의 판」으로 넘어 보세요!`
+          : `친구가 ${dayLabel(day)} 판에서 ${fmt(vs)}m. 오늘은 새 지형이에요`;
 }
 
 function showTitle() {
@@ -2027,24 +2375,28 @@ function showTitle() {
   paintTitle();
 }
 
-function start() {
+function start(day = '') {
   if (closed) return;
   const typed = $('custom').value.trim();
   if (typed) save.worry = typed;
   else if (!WORRIES.includes(save.worry)) save.worry = WORRIES[0];
   store.set('worry', save.worry);
   Sfx.wake();
-  reset('play');
-  show('');
-  tally('play');
+  begin(day);
 }
 
 function retry() {
   if (closed) { showTitle(); return; }
   Sfx.wake();
-  reset('play');
+  begin(daily ? todayKey() : '');
+}
+
+function begin(day) {
+  reset('play', day);
+  ready = { age: 0 };
+  Sfx.ready();
   show('');
-  tally('play');
+  tally(day ? 'daily' : 'play');
 }
 
 function showResult() {
@@ -2053,14 +2405,20 @@ function showResult() {
   $('cause').textContent = r.goal ? `「${r.worry}」 따돌리고 새해 도착!` : `「${r.worry}」에게 잡혔다!`;
   $('meters').textContent = `${fmt(r.m)}m`;
   $('rank').textContent = rankOf(r.m);
-  const vs = friend();
-  $('record').textContent = vs ? (r.m > vs ? `친구(${fmt(vs)}m)를 넘었다!` : `친구까지 ${fmt(vs - r.m)}m`) : r.record ? '내 신기록!' : `최고 기록까지 ${fmt(save.best - r.m)}m`;
+  const vs = rival(r.day);
+  const best = r.day ? dayBest(r.day) : save.best;
+  $('record').textContent = vs ? (r.m > vs ? `친구(${fmt(vs)}m)를 넘었다!` : `친구까지 ${fmt(vs - r.m)}m`)
+    : r.record ? (r.day ? '오늘의 판 새 기록!' : '내 신기록!') : `${r.day ? '오늘 최고' : '최고 기록'}까지 ${fmt(best - r.m)}m`;
+  $('daytag').hidden = !r.day;
+  $('daytag').textContent = r.day ? `${dayLabel(r.day)} 오늘의 판 · 자정에 새 지형` : '';
+  $('again').textContent = r.day ? '오늘의 판 다시' : '다시 튀기';
   $('stats').textContent = `${r.goal ? '' : `새해까지 ${fmt(Core.GOAL - r.m)}m · `}콤보 ${r.combo} · 엽전 ${r.coins}`;
   $('sent').textContent = '';
   $('title-note').textContent = '';
   $('fortune').textContent = r.fortune;
   $('talisman').textContent = `탈${r.worry} 부적`;
   show('result');
+  showBoard(r.day);
   paintRank();
   syncRank();
 }
@@ -2080,6 +2438,7 @@ function makeCard(r) {
   Art.sheep(g, { t: 0.13, face: r.goal ? 'happy' : 'scared' });
   g.restore();
   Art.label(g, r.goal ? `「${r.worry}」 따돌리고` : `「${r.worry}」에게서`, 540, 130, 72, '#fff', 16);
+  if (r.day) Art.label(g, `${dayLabel(r.day)} 오늘의 판`, 540, 52, 40, '#6ee7ff', 10);
   Art.label(g, `${fmt(r.m)}m`, 540, 290, 210, '#ffe66d', 30);
   Art.label(g, r.goal ? '새해에 도착했다' : '도망치다 잡혔다', 540, 436, 64, '#fff', 14);
   Art.monster(g, { W: 1080, H: 1350, top: r.goal ? 1290 : 860, t: 1.3, s: 2.5, lookX: 540, lookY: 670, words: [r.worry, r.worry, r.worry], hungry: r.goal ? 0 : 0.8 });
@@ -2099,8 +2458,10 @@ function makeCard(r) {
 
 const shareText = (r) => {
   const line = r.goal ? `「${r.worry}」 따돌리고 ${fmt(r.m)}m, 새해 도착!` : `「${r.worry}」에게서 ${fmt(r.m)}m 도망치다 잡혔다.`;
-  const ask = rankServer ? (rankRows.length ? `지금 우리 방 1위: ${rankRows[0].name} ${fmt(rankRows[0].best)}m. 이 주소로 하면 같은 순위표에 올라가.` : '이 주소로 하면 같은 순위표에 올라가.') : '넌 몇 m까지 갈 수 있어?';
-  return `[2027까지 튀어!] ${line}\n${ask}\n${inviteUrl(r)}`;
+  const top = rankServer && rankRows.length ? rankRows[0] : null;
+  const ask = r.day ? `${top ? `오늘의 판 1위: ${top.name} ${fmt(top.best)}m. ` : ''}오늘은 모두 같은 지형이야. 「오늘의 판」 눌러 봐.`
+    : rankServer ? (top ? `지금 우리 방 1위: ${top.name} ${fmt(top.best)}m. 이 주소로 하면 같은 순위표에 올라가.` : '이 주소로 하면 같은 순위표에 올라가.') : '넌 몇 m까지 갈 수 있어?';
+  return `[2027까지 튀어!${r.day ? ` ${dayLabel(r.day)} 오늘의 판` : ''}] ${line}\n${ask}\n${inviteUrl(r)}`;
 };
 
 /* 보내기: 카카오 키가 있으면 카톡으로 바로, 없으면 휴대폰의 공유 창, 그것도 없으면 복사 */
@@ -2234,7 +2595,8 @@ $('chips').addEventListener('click', (e) => {
   for (const el of $('chips').children) el.setAttribute('aria-pressed', String(el === b));
 });
 $('custom').addEventListener('input', () => { for (const el of $('chips').children) el.setAttribute('aria-pressed', 'false'); });
-$('start').addEventListener('click', start);
+$('start').addEventListener('click', () => start());
+$('daily').addEventListener('click', () => start(todayKey()));
 $('again').addEventListener('click', retry);
 $('change').addEventListener('click', showTitle);
 $('brag').addEventListener('click', openCard);
@@ -2267,7 +2629,7 @@ document.fonts?.load('32px "Jua"', '복새해').catch(() => {});
 requestAnimationFrame(frame);
 
 // 시험 코드가 상태를 읽는 통로
-window.__game = () => ({ game, screen, camTop, scale: S, offX, lastRun, save });
+window.__game = () => ({ game, screen, camTop, scale: S, offX, lastRun, save, daily });
 </script>
 </body>
 </html>
