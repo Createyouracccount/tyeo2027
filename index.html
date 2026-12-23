@@ -55,11 +55,12 @@ h1 .j { color: var(--red); font-size: 1.3em; transform: rotate(-4deg); }
 #chips { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .chip { font-size: 16px; padding: .45em 0; }
 .chip[aria-pressed="true"] { background: var(--red); }
+#nick, #rename { flex: 1; width: 100%; min-width: 0; background: var(--deep); border: 3px solid var(--ink); border-radius: 999px; padding: .4em .8em; text-align: center; font-size: 16px; -webkit-user-select: text; user-select: text; }
 #custom { width: 100%; background: var(--deep); border: 3px solid var(--ink); border-radius: 999px; padding: .5em 1em; text-align: center; font-size: 16px; -webkit-user-select: text; user-select: text; }
 .small { font-size: 15px; color: var(--gold); min-height: 1.2em; text-shadow: 0 2px 6px rgba(10, 0, 30, .9); }
 
 #result { background: rgba(12, 6, 34, .55); }
-.sheet { background: var(--night); border: 4px solid var(--ink); border-radius: 26px; padding: 20px 18px; width: 100%; max-width: 344px; display: grid; gap: 8px; box-shadow: 0 10px 40px rgba(0, 0, 0, .45); margin: auto 0; }
+.sheet { background: var(--night); border: 4px solid var(--ink); border-radius: 26px; padding: 20px 18px; width: 100%; max-width: 344px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; box-shadow: 0 10px 40px rgba(0, 0, 0, .45); margin: auto 0; }
 #cause { font-family: var(--display); font-size: 25px; line-height: 1.25; }
 #meters { font-family: var(--display); font-size: 68px; line-height: 1.05; color: var(--gold); -webkit-text-stroke: 8px var(--ink); paint-order: stroke fill; font-variant-numeric: tabular-nums; }
 #rank { justify-self: center; background: var(--red); border-radius: 999px; padding: 3px 14px; font-size: 17px; }
@@ -84,6 +85,24 @@ button.kakao { background: #fee500; color: #191600; }
 #qr[hidden] { display: none; }
 #qr img { display: block; width: 100%; image-rendering: pixelated; margin-bottom: 4px; }
 
+.board { background: var(--deep); border: 3px solid var(--ink); border-radius: 16px; padding: 8px 10px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.board[hidden], .join[hidden], .more[hidden] { display: none; }
+#board-title { font-size: 15px; color: var(--soft); }
+.ranks { list-style: none; display: grid; gap: 3px; text-align: left; font-variant-numeric: tabular-nums; }
+.ranks:empty { display: none; }
+.ranks li { display: flex; gap: 8px; align-items: baseline; padding: 2px 8px; border-radius: 8px; }
+.ranks li.me { background: var(--red); }
+.ranks i { font-style: normal; color: var(--gold); min-width: 1.4em; }
+.ranks li.me i { color: var(--cream); }
+.ranks b { flex: 1; font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.join { display: flex; gap: 6px; }
+.join button { font-size: 14px; white-space: nowrap; padding: .4em .8em; }
+.more { font-size: 13px; justify-self: center; padding: .25em .9em; }
+.head { font-family: var(--display); font-size: 25px; }
+#league { background: rgba(8, 3, 24, .92); }
+#league-note:empty, #league-sent:empty { display: none; }
+#league-sent { overflow-wrap: anywhere; white-space: pre-line; -webkit-user-select: text; user-select: text; }
+#league-list { max-height: 36vh; overflow-y: auto; touch-action: pan-y; }
 #card { background: rgba(8, 3, 24, .92); justify-content: flex-start; }
 #cardimg { width: min(100%, 320px, 46vh); border-radius: 14px; border: 3px solid var(--ink); -webkit-touch-callout: default; margin-top: 8px; }
 #copytext { white-space: pre-line; font-size: 13px; color: var(--soft); max-width: 340px; overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; }
@@ -96,6 +115,22 @@ button.kakao { background: #fee500; color: #191600; }
   .lead { font-size: 15px; }
   .sheet { padding: 12px 14px; gap: 5px; }
   #meters { font-size: 52px; }
+}
+/* 낮은 화면에서는 순위가 부적 자리를 쓴다 (부적은 자랑 카드에 남는다) */
+@media (max-height: 720px) {
+  .sheet.has-board .charm { display: none; }
+}
+@media (max-height: 600px) {
+  .panel { gap: 6px; }
+  h1 { font-size: 46px; }
+  .lead { display: none; }
+  .pick { padding: 8px; gap: 6px; }
+  .chip { padding: .3em 0; }
+  #custom { padding: .35em 1em; }
+  #title .go { font-size: 23px; padding: .4em 1.4em; }
+  #title .row button { font-size: 13px; padding: .4em .8em; }
+  .sheet.has-board #rank, .sheet.has-board #stats { display: none; }
+  .sheet.has-board #meters { font-size: 44px; }
 }
 </style>
 </head>
@@ -114,7 +149,7 @@ button.kakao { background: #fee500; color: #191600; }
     <input id="custom" maxlength="8" placeholder="직접 쓰기 (8자)" aria-label="액운 직접 쓰기" autocomplete="off">
   </div>
   <button type="button" class="go" id="start">튀기 시작</button>
-  <div class="row"><button type="button" id="invite">친구에게 보내기</button><button type="button" id="install" hidden>홈 화면에 추가</button></div>
+  <div class="row"><button type="button" id="invite">친구에게 보내기</button><button type="button" id="install" hidden>홈 화면에 추가</button><button type="button" id="friends" hidden>순위표</button></div>
   <p class="small" id="title-note" role="status"></p>
   <p class="small" id="versus"></p>
   <p class="small" id="best"></p>
@@ -128,6 +163,12 @@ button.kakao { background: #fee500; color: #191600; }
     <p id="rank"></p>
     <p id="record"></p>
     <p id="stats"></p>
+    <div class="board" id="board" hidden>
+      <p id="board-title" role="status"></p>
+      <ol class="ranks" id="board-top"></ol>
+      <div class="join" id="join"><input id="nick" maxlength="8" placeholder="별명 (실명 말고)" aria-label="순위에 올릴 별명" autocomplete="off"><button type="button" id="join-go">순위에 올리기</button></div>
+      <button type="button" class="more" id="board-more" hidden>전체 순위 보기</button>
+    </div>
     <div class="charm"><b><span id="talisman"></span> · 재미로 보는 2027</b><span id="fortune"></span></div>
     <button type="button" class="go" id="again">다시 튀기</button>
     <button type="button" class="dare" id="dare">친구에게 도전장 보내기</button>
@@ -142,6 +183,19 @@ button.kakao { background: #fee500; color: #191600; }
   <p id="copytext"></p>
   <div class="row"><button type="button" id="copy">글 복사</button><button type="button" id="send" hidden>보내기</button><button type="button" id="close">닫기</button></div>
   <p class="small" id="copied" role="status"></p>
+</div>
+
+<div class="panel" id="league" hidden>
+  <div class="sheet">
+    <p class="head">우리 방 순위</p>
+    <p class="small" id="league-note"></p>
+    <ol class="ranks" id="league-list"></ol>
+    <div class="join"><input id="rename" maxlength="8" placeholder="별명 (실명 말고)" aria-label="내 별명" autocomplete="off"><button type="button" id="rename-go">별명 저장</button></div>
+    <button type="button" class="dare" id="league-invite">친구 부르기</button>
+    <p class="small" id="league-sent" role="status"></p>
+    <div class="row"><button type="button" id="league-leave">방 나가기</button><button type="button" id="league-close">닫기</button></div>
+    <p class="faint">방 주소를 아는 사람은 별명과 기록을 볼 수 있어요. 실명·전화번호는 쓰지 마세요.</p>
+  </div>
 </div>
 
 <figure id="qr" hidden><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAANIAAADSCAYAAAA/mZ5CAAAAAXNSR0IArs4c6QAAADhlWElmTU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAAqACAAQAAAABAAAA0qADAAQAAAABAAAA0gAAAAC3vtaoAAAKVUlEQVR4Ae2d0YocSQwEPcb//8vrZd4WOsCBVd09XeG306VTUpSTBrG+e319//rVrwhE4L8I/P6v391vjkAE3gQKUn8QIjBAoCANQMwiAgWpPwMRGCBQkAYgZhGBP4Tg9XrRv7pVnY6Odn7yoWXJf8qH+tq6ncf6fwoHuxfpiWdfJCJWPQKCQEESsJJGgAgUJCJTPQKCQEESsJJGgAgUJCJTPQKCAF7tyIOuFqSfqtN1iPyn5qS+U/7kQ33tvuRzt752L9JP1Ykb+fdFIjLVIyAIFCQBK2kEiEBBIjLVIyAIFCQBK2kEiEBBIjLVIyAI6KsdedsrB/nQNYn0tj41p/WhvaZ8LAern5rf9iW95UY+tBfpqd4XichUj4AgUJAErKQRIAIFichUj4AgUJAErKQRIAIFichUj4AgMHa1Ez1PkU5ddeywdAWieUhPfcmH9ORPPlZPfXer90Xa7cXbdwmBgrQEa6a7EShIu714+y4hUJCWYM10NwIFabcXb98lBB57tSNadJUi/d2uWzQ/zUl12pfqti/5PLXeF+mpL9tepxIoSKfirtlTCRSkp75se51KoCCdirtmTyVQkJ76su11KoGxqx1ddU7d5h+a2SvW1F7Wx875D6v/kEzNQz53m//H8gv+oS/SAqhZ7kegIO335m28gEBBWgA1y/0IFKT93ryNFxAoSAugZrkfAX21W32NWf0EU1cm4mD9SU8cSH/VPDTnVJ32mvKf8umLNEUyn60JFKStn7/lpwgUpCmS+WxNoCBt/fwtP0WgIE2RzGdrAq/vK9DXEwnYaw9hIB/SW5bkb31Ib+ekeawPzfPUel+kp75se51KoCCdirtmTyVQkJ76su11KoGCdCrumj2VQEF66su216kE8GftVl9vrD/pLa27XZ/sPMSBfEhvuZEP9SV/8iH9VH1qTvLpizT1UvlsTaAgbf38LT9FoCBNkcxnawIFaevnb/kpAgVpimQ+WxPAn7Wbuq7QlYOoU1/ysXrqa+vU1/pY/WoOU3utnpO4rZ6f+vZFIjLVIyAIFCQBK2kEiEBBIjLVIyAIFCQBK2kEiEBBIjLVIyAI4NVOeLyl9lpCVx3qS/5TPtTX+pMP1e1eVj/V1/qQnnjebS+an+p9kYhM9QgIAgVJwEoaASJQkIhM9QgIAgVJwEoaASJQkIhM9QgIAmN/Q9ZeY2jGq6431HdqTvInbtSX6uRPeupLPqS/yt/2JT3VLYe+SESyegQEgYIkYCWNABEoSESmegQEgYIkYCWNABEoSESmegQEAbzaCY+3lK4c5EN6ug6RnvypPuVzlf8UH+JA/rTvlJ7mob62TnNO9e2LZF8kfQQOCBSkAyiVImAJFCRLLH0EDggUpAMolSJgCRQkSyx9BA4IjF3tDrzfJbqWkJ7q5GOvLlf5UF/ad/VeNA/1tXrai+rW3+ptX9JTvS8SkakeAUGgIAlYSSNABAoSkakeAUGgIAlYSSNABAoSkakeAUEA/7t2dL0hb7qikJ7qU32nfKbmJB/iRvNb/VRf8qH61Jzkv7pO81PfvkhEpnoEBIGCJGAljQARKEhEpnoEBIGCJGAljQARKEhEpnoEBAH8WTu6WtA1iXqSnvypPuVP85C/rdv5yZ98pua3PqvnmeJAc5L/VL0v0hTJfLYmUJC2fv6WnyJQkKZI5rM1gYK09fO3/BSBgjRFMp+tCeDVzlKhK5C9opAPzWP9yWd1ffVeloOdh/TUd0p/1bvQXjRPXyQiUz0CgkBBErCSRoAIFCQiUz0CgkBBErCSRoAIFCQiUz0CggD+DVnh8VFSe01avRzNY/vaKxP50zzkv1pPc1Kd5iE91Wlf0vdFIjLVIyAIFCQBK2kEiEBBIjLVIyAIFCQBK2kEiEBBIjLVIyAI4M/aTV0/aBZ7FVk9D8051dfuS/OQD805pad5qE7zkJ7q5EN7kQ/pyZ98qN4XichUj4AgUJAErKQRIAIFichUj4AgUJAErKQRIAIFichUj4AggFc78qDrB+npKkJ18qc6+dA8U3Wax/pf5WP7XsX5Kp62b18kSyx9BA4IFKQDKJUiYAkUJEssfQQOCBSkAyiVImAJFCRLLH0EDgjoq91V1xvbl65S1ueA2btEPqv7kv/UnORDdTsP+RDPKT3NSXWah/R9keilqkdAEChIAlbSCBCBgkRkqkdAEChIAlbSCBCBgkRkqkdAENBXO7pa0JVDzPKWkg/1JX/ymdKTj63bvch/9b40p+1L81t/0pM/1Wl+698XiQhXj4AgUJAErKQRIAIFichUj4AgUJAErKQRIAIFichUj4AggFc7e7UgPV1FxIxvqfWZmod8aH6ak3ym9DTPVF/ypzr1JT3Vp3zIf6reF2mKZD5bEyhIWz9/y08RKEhTJPPZmkBB2vr5W36KQEGaIpnP1gTG/h+ydH2ydKeuNDQP+ZPezk/6u/WlOYkDzU8+VCd/0k/1JX+q05w0T18kIlk9AoJAQRKwkkaACBQkIlM9AoJAQRKwkkaACBQkIlM9AoIAXu3oakHedM0gH6unvqvrNKftazmQv/UhPfnbOvFZ3ZfmpHlIP1XvizRFMp+tCRSkrZ+/5acIFKQpkvlsTaAgbf38LT9FoCBNkcxnawJjf0OWKNoritVTX7oaWX/yob5Up77kT3qqWx+ak+rkT3qq0/ykp7qdh/RT8/RFopeqHgFBoCAJWEkjQAQKEpGpHgFBoCAJWEkjQAQKEpGpHgFBAK92dOUQ3qdIp64uU8PSPJan1VNfu5fta/1JT33tXtbH6mn+vkhEpnoEBIGCJGAljQARKEhEpnoEBIGCJGAljQARKEhEpnoEBAG82pGHvaKQj63TdYV8aM4pH+pL/nYeq6e+NCf5T+nJh+p2nimfqb59kehFqkdAEChIAlbSCBCBgkRkqkdAEChIAlbSCBCBgkRkqkdAENBXO/K2VyPymbqiTM1Dc5I/zW/11Nf6k8/UPORPdepLelsnf8uN9DRPXyQiUz0CgkBBErCSRoAIFCQiUz0CgkBBErCSRoAIFCQiUz0CgsDY1U70PEVqry507aG6XWJqHupL/jQ/6cnf+kz50zx3q/dFutuLNM9HEihIH/lsDX03AgXpbi/SPB9JoCB95LM19N0IFKS7vUjzfCSBx17t7GvQlYmuVeRv9dSX/Elv+5I/+di+Vk/z2LrtS3rbty+SJZY+AgcECtIBlEoRsAQKkiWWPgIHBArSAZRKEbAECpIllj4CBwTGrnZT14+DGUdLdJWiJlN7TfUlH5qT9FQnDlS3fcmH6uRPetrL+pA/1fsiEZnqERAECpKAlTQCRKAgEZnqERAECpKAlTQCRKAgEZnqERAEXt/XjK8jPV0/jrRX1mD8XzS/1dNuUz7kb+s0j/UhbuRDfcmH9OR/Vd3O3xfpqpeq76MIFKRHPWfLXEWgIF1Fvr6PIlCQHvWcLXMVgYJ0Ffn6PooAXu0etWXLRGAxgb5IiwFnvweBgrTHO7flYgIFaTHg7PcgUJD2eOe2XEygIC0GnP0eBP4Cth3/riQ1SIQAAAAASUVORK5CYII=" alt="휴대폰으로 여는 QR 코드"><figcaption>휴대폰으로 찍으면<br>바로 해요</figcaption></figure>
@@ -1176,6 +1230,153 @@ const Sfx = (() => {
   return api;
 })();
 
+/* 친구 방 순위. settings.json 에 순위_주소·순위_키 가 있을 때만 켜진다.
+   방 번호가 든 주소를 받은 사람이 같은 순위표에 올라간다. 서버 쪽 규칙은 순위.sql. */
+let rankServer = null;            // { url, key }
+let rankRows = [];                // 마지막으로 받은 순위
+let rankError = '';
+let rankAsk = 0;                  // 늦게 온 응답을 버리기 위한 번호
+let leagueFrom = 'title';
+const me = { player: '', name: '', room: '', invited: false };
+
+const rankCode = (n) => Array.from(crypto.getRandomValues(new Uint8Array(n)), (b) => 'abcdefghijklmnopqrstuvwxyz0123456789'[b % 36]).join('');
+
+function initRank() {
+  me.player = store.get('player', '') || rankCode(12);
+  store.set('player', me.player);
+  me.name = store.get('name', '');
+  const link = /[?&]room=([a-z0-9]{6})(?:&|$)/.exec(location.search);
+  me.invited = !!link;
+  me.room = link ? link[1] : store.get('room', '');
+  if (link) store.set('room', me.room);
+  $('join-go').addEventListener('click', () => joinRoom($('nick')));
+  $('rename-go').addEventListener('click', () => joinRoom($('rename')));
+  $('board-more').addEventListener('click', () => openLeague('result'));
+  $('friends').addEventListener('click', () => openLeague('title'));
+  $('league-close').addEventListener('click', closeLeague);
+  $('league-invite').addEventListener('click', () => share(null, $('league-sent')));
+  $('league-leave').addEventListener('click', leaveRoom);
+}
+
+// 공개 키(sb_publishable_)만 받는다. 비밀 키를 잘못 넣으면 순위를 켜지 않는다.
+function setRank(url, key) {
+  const ok = !framed && typeof url === 'string' && /^https:\/\/[a-z0-9]+\.supabase\.co$/.test(url)
+    && typeof key === 'string' && /^sb_publishable_[A-Za-z0-9_-]+$/.test(key);
+  rankServer = ok ? { url, key } : null;
+  paintShare();
+  paintRank();
+}
+
+async function rankCall(fn, body) {
+  const stop = new AbortController();
+  const timer = setTimeout(() => stop.abort(), 6000);
+  try {
+    const r = await fetch(`${rankServer.url}/rest/v1/rpc/${fn}`, { method: 'POST', headers: { apikey: rankServer.key, 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: stop.signal });
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).message || String(r.status));
+    return r.status === 204 ? null : await r.json();
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// 이름이 있으면 내 최고 기록을 올리면서 순위를 받고, 없으면 순위만 받는다
+async function syncRank() {
+  if (!rankServer || !me.room) return;
+  const ask = ++rankAsk;
+  try {
+    const mine = { p_room: me.room, p_player: me.player };
+    const rows = me.name && save.best > 0
+      ? await rankCall('submit_score', { ...mine, p_name: me.name, p_best: Math.min(save.best, 100000) })
+      : await rankCall('get_board', mine);
+    if (ask !== rankAsk) return;
+    rankRows = rows;
+    rankError = '';
+  } catch (e) {
+    if (ask !== rankAsk) return;
+    rankError = /room_full/.test(e.message) ? '이 방은 50명이 다 찼어요' : '순위를 불러오지 못했어요';
+  }
+  paintRank();
+}
+
+const rankLine = (r, i) => `<li${r.me ? ' class="me"' : ''}><i>${i + 1}</i><b>${esc(r.name)}</b><span>${fmt(r.best)}m</span></li>`;
+
+function paintRank() {
+  const on = !!rankServer;
+  $('friends').hidden = !on;
+  $('board').hidden = !on;
+  $('result').querySelector('.sheet').classList.toggle('has-board', on);
+  if (!on) return;
+  const mine = rankRows.findIndex((r) => r.me);
+  const named = !!me.name && mine >= 0;
+  $('board-title').textContent = rankError
+    || (named ? (rankRows.length === 1 ? '아직 나 혼자예요. 친구를 불러 보세요' : `우리 방 ${mine + 1}위 · ${rankRows.length}명`) : rankRows.length ? `친구 ${rankRows.length}명이 겨루는 중` : '친구와 순위를 겨뤄요');
+  // 위에서 세 명. 내가 그 밖이면 셋째 자리에 내 순위를 보여 준다
+  const top = rankRows.map((r, i) => [r, i]).slice(0, 3);
+  if (mine > 2) top[2] = [rankRows[mine], mine];
+  $('board-top').innerHTML = top.map(([r, i]) => rankLine(r, i)).join('');
+  $('join').hidden = !!me.name && !!me.room;
+  $('board-more').hidden = !named;
+
+  $('league-note').textContent = rankError || (rankRows.length ? '' : '아직 기록이 없어요. 한 판 하고 친구를 불러 보세요.');
+  $('league-list').innerHTML = rankRows.map(rankLine).join('');
+  $('league-leave').hidden = !me.room;
+  if (document.activeElement !== $('rename')) $('rename').value = me.name;
+}
+
+function joinRoom(box) {
+  const name = box.value.replace(/[<>]/g, '').trim().slice(0, 8);
+  if (!name) { box.focus(); return; }
+  me.name = name;
+  store.set('name', name);
+  if (!me.room) { me.room = rankCode(6); store.set('room', me.room); }
+  box.blur();
+  paintRank();
+  syncRank();
+}
+
+function openLeague(from) {
+  leagueFrom = from;
+  $('league-sent').textContent = '';
+  show('league');
+  paintRank();
+  syncRank();
+}
+
+function closeLeague() {
+  if (leagueFrom === 'result') show('result');
+  else showTitle();
+}
+
+async function leaveRoom() {
+  try {
+    if (me.name) await rankCall('leave_room', { p_room: me.room, p_player: me.player });
+  } catch {
+    $('league-sent').textContent = '지금은 나갈 수 없어요. 잠시 뒤에 다시 눌러 주세요.';
+    return;
+  }
+  me.room = '';
+  me.invited = false;
+  store.set('room', '');
+  rankRows = [];
+  rankAsk += 1;
+  // 새로 고쳐도 다시 들어가지 않게 주소에서 방 번호를 뺀다
+  const q = new URLSearchParams(location.search);
+  q.delete('room');
+  try { history.replaceState(null, '', `${location.pathname}${q.size ? `?${q}` : ''}`); } catch { /* 파일로 열었을 때 */ }
+  closeLeague();
+}
+
+// 보내는 주소: 기록(vs)과, 순위가 켜져 있으면 방 번호(room)
+function inviteUrl(run) {
+  const q = [];
+  if (run) q.push(`vs=${run.m}`);
+  if (rankServer) {
+    if (!me.room) { me.room = rankCode(6); store.set('room', me.room); }
+    q.push(`room=${me.room}`);
+  }
+  return q.length ? `${PUBLIC_URL}?${q.join('&')}` : PUBLIC_URL;
+}
+
 /* 화면, 입력, 진행 */
 const $ = (id) => document.getElementById(id);
 // 오래된 휴대폰 브라우저에는 roundRect가 없다
@@ -1754,8 +1955,11 @@ function show(id) {
 
 let titleAt = 0.77;
 function placeTitle() {
-  const b = $('title').querySelector('.row').getBoundingClientRect();
-  if (b.height) titleAt = Math.min(0.86, Math.max(0.7, (b.bottom + 64) / H));
+  const row = $('title').querySelector('.row').getBoundingClientRect();
+  if (!row.height) return;
+  // 괴물은 마지막 글줄 아래에 둔다
+  const last = Math.max(row.bottom + 28, ...['versus', 'best'].map((id) => $(id).getBoundingClientRect().bottom));
+  titleAt = Math.min(0.9, Math.max(0.7, (last + 36) / H));
 }
 window.addEventListener('resize', placeTitle);
 
@@ -1783,11 +1987,13 @@ function applySettings(cfg) {
   if (fortunes.length) FORTUNES = fortunes;
   notice = typeof cfg['공지'] === 'string' ? cfg['공지'].trim().slice(0, 60) : '';
   closed = cfg['열림'] === false;
+  setRank(cfg['순위_주소'], cfg['순위_키']);
   startCounter(cfg['방문수_주소']);
   // 목록이 바뀌면 골라 둔 액운을 맞춘다 (직접 쓴 말은 그대로)
   const box = $('custom');
   if (WORRIES.includes(box.value.trim())) box.value = '';
   if (!box.value.trim() && !WORRIES.includes(save.worry)) save.worry = WORRIES[0];
+  paintVersus();
   paintTitle();
 }
 function loadSettings() {
@@ -1807,10 +2013,15 @@ function paintTitle() {
   placeTitle();
 }
 
+function paintVersus() {
+  $('versus').textContent = rankServer && me.invited ? '친구 방에 초대! 한 판 하고 순위에 올라요'
+    : friend() ? `친구 기록 ${fmt(friend())}m. 넘어 보세요!` : '';
+}
+
 function showTitle() {
   reset('title');
   $('best').textContent = save.best ? `내 최고 기록 ${fmt(save.best)}m` : '';
-  $('versus').textContent = friend() ? `친구 기록 ${fmt(friend())}m. 넘어 보세요!` : '';
+  paintVersus();
   $('custom').value = WORRIES.includes(save.worry) ? '' : save.worry;
   show('title');
   paintTitle();
@@ -1850,6 +2061,8 @@ function showResult() {
   $('fortune').textContent = r.fortune;
   $('talisman').textContent = `탈${r.worry} 부적`;
   show('result');
+  paintRank();
+  syncRank();
 }
 
 /* 자랑 카드 */
@@ -1886,7 +2099,8 @@ function makeCard(r) {
 
 const shareText = (r) => {
   const line = r.goal ? `「${r.worry}」 따돌리고 ${fmt(r.m)}m, 새해 도착!` : `「${r.worry}」에게서 ${fmt(r.m)}m 도망치다 잡혔다.`;
-  return `[2027까지 튀어!] ${line}\n넌 몇 m까지 갈 수 있어?\n${PUBLIC_URL}?vs=${r.m}`;
+  const ask = rankServer ? (rankRows.length ? `지금 우리 방 1위: ${rankRows[0].name} ${fmt(rankRows[0].best)}m. 이 주소로 하면 같은 순위표에 올라가.` : '이 주소로 하면 같은 순위표에 올라가.') : '넌 몇 m까지 갈 수 있어?';
+  return `[2027까지 튀어!] ${line}\n${ask}\n${inviteUrl(r)}`;
 };
 
 /* 보내기: 카카오 키가 있으면 카톡으로 바로, 없으면 휴대폰의 공유 창, 그것도 없으면 복사 */
@@ -1903,8 +2117,11 @@ if (KAKAO_KEY && !framed && location.protocol === 'https:') {
 }
 
 function paintShare() {
-  $('dare').textContent = kakaoReady ? '카톡으로 도전장 보내기' : hasSheet ? '친구에게 도전장 보내기' : '도전장 복사하기';
-  $('invite').textContent = kakaoReady ? '카톡으로 보내기' : hasSheet ? '친구에게 보내기' : '게임 주소 복사';
+  // 순위가 켜져 있으면 보내기가 곧 순위표에 부르는 일이다
+  $('dare').textContent = rankServer ? (kakaoReady ? '카톡으로 순위에 부르기' : hasSheet ? '친구를 순위에 부르기' : '순위 초대장 복사하기')
+    : kakaoReady ? '카톡으로 도전장 보내기' : hasSheet ? '친구에게 도전장 보내기' : '도전장 복사하기';
+  $('invite').textContent = rankServer ? (kakaoReady ? '카톡으로 부르기' : hasSheet ? '친구 부르기' : '초대 주소 복사')
+    : kakaoReady ? '카톡으로 보내기' : hasSheet ? '친구에게 보내기' : '게임 주소 복사';
   for (const id of ['dare', 'invite']) $(id).classList.toggle('kakao', kakaoReady);
 }
 
@@ -1920,7 +2137,7 @@ async function copyText(text, note) {
 // run: 방금 한 판(도전장). 없으면 게임만 알린다.
 function share(run, note) {
   tally('share');
-  const url = run ? `${PUBLIC_URL}?vs=${run.m}` : PUBLIC_URL;
+  const url = inviteUrl(run);
   const text = run ? shareText(run) : `[2027까지 튀어!] 올해의 액운에게서 새해까지 도망치기. 넌 몇 m?\n${url}`;
   if (kakaoReady) {
     const link = { mobileWebUrl: url, webUrl: url };
@@ -1993,7 +2210,11 @@ window.addEventListener('pointerdown', (e) => {
   else press();
 });
 window.addEventListener('keydown', (e) => {
-  if (e.target.matches?.('input')) { if (e.key === 'Enter') start(); return; }
+  if (e.target.matches?.('input')) {
+    // 한글을 조합하는 중의 Enter 는 넘긴다
+    if (e.key === 'Enter' && !e.isComposing) { if (e.target.id === 'custom') start(); else joinRoom(e.target); }
+    return;
+  }
   if (!['Space', 'ArrowUp', 'Enter'].includes(e.code)) return;
   if (e.target.closest?.('button') && screen !== 'play') return;
   e.preventDefault();
@@ -2022,6 +2243,7 @@ $('invite').addEventListener('click', () => share(null, $('title-note')));
 $('install').addEventListener('click', install);
 $('install').hidden = !isPhone || framed || standalone;
 paintShare();
+initRank();
 $('close').addEventListener('click', () => show('result'));
 $('copy').addEventListener('click', () => {
   const done = () => { $('copied').textContent = '복사했습니다. 단톡방에 붙여 넣으세요.'; };
