@@ -69,6 +69,11 @@ h1 .j { color: var(--red); font-size: 1.3em; transform: rotate(-4deg); }
 .charm b { display: block; font-weight: 400; color: #d12a3a; font-size: 13px; }
 .row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
 .sheet .go { justify-self: center; margin-top: 4px; }
+.go:disabled { filter: grayscale(.7); cursor: default; }
+.notice { background: var(--cream); color: var(--ink); border: 3px solid var(--ink); border-radius: 14px; padding: 6px 14px; font-size: 15px; max-width: 340px; }
+.notice:empty { display: none; }
+.faint { font-size: 11px; color: var(--soft); opacity: .8; }
+.faint[hidden] { display: none; }
 .dare { justify-self: center; background: var(--red); font-size: 17px; }
 button.kakao { background: #fee500; color: #191600; }
 #title .row button { font-size: 15px; background: rgba(58, 42, 120, .94); }
@@ -102,6 +107,7 @@ button.kakao { background: #fee500; color: #191600; }
 <div class="panel" id="title">
   <h1><span>2027까지</span><span class="j">튀어!</span></h1>
   <p class="lead">올해의 액운이 입 벌리고 쫓아옵니다.<br>톡 눌러 새해까지 도망치세요.</p>
+  <p class="notice" id="notice" role="status"></p>
   <div class="pick">
     <p>당신을 쫓아올 올해의 액운은?</p>
     <div id="chips"></div>
@@ -112,6 +118,7 @@ button.kakao { background: #fee500; color: #191600; }
   <p class="small" id="title-note" role="status"></p>
   <p class="small" id="versus"></p>
   <p class="small" id="best"></p>
+  <p class="faint" id="counting" hidden>방문 수는 누구인지 모르게 셉니다</p>
 </div>
 
 <div class="panel" id="result" hidden>
@@ -142,6 +149,7 @@ button.kakao { background: #fee500; color: #191600; }
 <noscript>이 게임은 자바스크립트가 필요합니다.</noscript>
 <script>
 const KAKAO_KEY = "";
+const PUBLIC_URL = "https://createyouracccount.github.io/tyeo2027/";
 // 게임 규칙. 화면·소리와 무관해서 node에서 그대로 시험한다. y는 위로 갈수록 크다.
 const Core = (() => {
   const W = 400;          // 월드 너비
@@ -1175,7 +1183,6 @@ if (!CanvasRenderingContext2D.prototype.roundRect) CanvasRenderingContext2D.prot
 const canvas = $('game');
 const ctx = canvas.getContext('2d');
 const KEY = 'tyeo2027:';
-const PUBLIC_URL = 'https://createyouracccount.github.io/tyeo2027/';
 const store = {
   get(k, d) { try { const v = localStorage.getItem(KEY + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
   set(k, v) { try { localStorage.setItem(KEY + k, JSON.stringify(v)); } catch { /* 저장이 막혀도 게임은 된다 */ } },
@@ -1184,9 +1191,10 @@ const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const fmt = (n) => Math.floor(n).toLocaleString('ko-KR');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
-const WORRIES = ['월요병', '텅장', '야근', '뱃살', '작심삼일', '늦잠'];
+// 아래 두 목록은 공개 저장소의 settings.json 이 있으면 그것으로 바뀐다
+let WORRIES = ['월요병', '텅장', '야근', '뱃살', '작심삼일', '늦잠'];
 const RANKS = [[0, '이불 밖은 위험해'], [50, '현관문 탈출'], [200, '옥상까지 탈출'], [500, '동네를 벗어남'], [1000, '구름 위 직장인'], [1500, '제야의 종 코앞'], [2027, '새해 도착']];
-const FORTUNES = [
+let FORTUNES = [
   '월요일이 생각보다 빨리 지나갑니다', '주머니에서 잊고 있던 만 원이 나옵니다', '점심 메뉴를 한 번에 고릅니다', '막차를 여유 있게 탑니다',
   '보낸 메일에 오타가 없습니다', '알람 전에 눈이 떠집니다', '회의가 10분 일찍 끝납니다', '배달이 예상보다 빨리 옵니다',
   '우산 챙긴 날에 딱 비가 옵니다', '좋아하던 노래를 우연히 듣습니다', '엘리베이터가 바로 옵니다', '붕어빵 가게를 만납니다',
@@ -1363,6 +1371,7 @@ function onEvent(e) {
     announce(e.name, `${fmt(e.at)}m`);
   } else if (e.type === 'goal') {
     sound('goal');
+    if (real) tally('goal');
     announce('새해 도착!', '2027 붉은 양의 해', true);
     flash = calm ? 0 : 0.8;
     flashColor = '#fff6cc';
@@ -1750,18 +1759,65 @@ function placeTitle() {
 }
 window.addEventListener('resize', placeTitle);
 
+/* 관리: 공개 저장소의 settings.json 만 고치면 문구, 공지, 열고 닫기, 방문 수 세기가 바뀐다 */
+let closed = false;
+let notice = '';
+let counterOn = false;
+const tally = (name) => { try { window.goatcounter?.count?.({ path: name, event: true }); } catch { /* 세기가 안 돼도 게임은 된다 */ } };
+function startCounter(url) {
+  if (counterOn || framed || typeof url !== 'string' || !/^https:\/\/[a-z0-9-]+\.goatcounter\.com\/count$/.test(url)) return;
+  counterOn = true;
+  window.goatcounter = { path: location.pathname };   // ?vs= 가 붙어도 한 페이지로 센다
+  const script = document.createElement('script');
+  script.async = true;
+  script.src = 'https://gc.zgo.at/count.js';
+  script.dataset.goatcounter = url;
+  document.head.append(script);
+  $('counting').hidden = false;
+}
+function applySettings(cfg) {
+  const list = (v, length, count) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string').map((x) => x.trim()).filter((x) => x && x.length <= length).slice(0, count) : []);
+  const worries = list(cfg['액운'], 8, 9);
+  const fortunes = list(cfg['부적'], 40, 300);
+  if (worries.length) WORRIES = worries;
+  if (fortunes.length) FORTUNES = fortunes;
+  notice = typeof cfg['공지'] === 'string' ? cfg['공지'].trim().slice(0, 60) : '';
+  closed = cfg['열림'] === false;
+  startCounter(cfg['방문수_주소']);
+  // 목록이 바뀌면 골라 둔 액운을 맞춘다 (직접 쓴 말은 그대로)
+  const box = $('custom');
+  if (WORRIES.includes(box.value.trim())) box.value = '';
+  if (!box.value.trim() && !WORRIES.includes(save.worry)) save.worry = WORRIES[0];
+  paintTitle();
+}
+function loadSettings() {
+  if (!location.protocol.startsWith('http') || framed) return;
+  fetch('settings.json', { cache: 'no-cache' })
+    .then((r) => (r.ok ? r.json() : null))
+    .then((cfg) => { if (cfg) applySettings(cfg); })
+    .catch(() => { /* 못 읽으면 원래 문구로 */ });
+}
+
+function paintTitle() {
+  $('notice').textContent = closed ? notice || '잠시 쉬는 중이에요. 곧 다시 열어요.' : notice;
+  $('start').disabled = closed;
+  $('start').textContent = closed ? '쉬는 중' : '튀기 시작';
+  const custom = $('custom').value.trim();
+  $('chips').innerHTML = WORRIES.map((w) => `<button type="button" class="chip" data-worry="${esc(w)}" aria-pressed="${!custom && w === save.worry}">${esc(w)}</button>`).join('');
+  placeTitle();
+}
+
 function showTitle() {
   reset('title');
   $('best').textContent = save.best ? `내 최고 기록 ${fmt(save.best)}m` : '';
   $('versus').textContent = friend() ? `친구 기록 ${fmt(friend())}m. 넘어 보세요!` : '';
-  const custom = !WORRIES.includes(save.worry);
-  $('chips').innerHTML = WORRIES.map((w) => `<button type="button" class="chip" data-worry="${w}" aria-pressed="${w === save.worry}">${w}</button>`).join('');
-  $('custom').value = custom ? save.worry : '';
+  $('custom').value = WORRIES.includes(save.worry) ? '' : save.worry;
   show('title');
-  placeTitle();
+  paintTitle();
 }
 
 function start() {
+  if (closed) return;
   const typed = $('custom').value.trim();
   if (typed) save.worry = typed;
   else if (!WORRIES.includes(save.worry)) save.worry = WORRIES[0];
@@ -1769,12 +1825,15 @@ function start() {
   Sfx.wake();
   reset('play');
   show('');
+  tally('play');
 }
 
 function retry() {
+  if (closed) { showTitle(); return; }
   Sfx.wake();
   reset('play');
   show('');
+  tally('play');
 }
 
 function showResult() {
@@ -1860,6 +1919,7 @@ async function copyText(text, note) {
 
 // run: 방금 한 판(도전장). 없으면 게임만 알린다.
 function share(run, note) {
+  tally('share');
   const url = run ? `${PUBLIC_URL}?vs=${run.m}` : PUBLIC_URL;
   const text = run ? shareText(run) : `[2027까지 튀어!] 올해의 액운에게서 새해까지 도망치기. 넌 몇 m?\n${url}`;
   if (kakaoReady) {
@@ -1979,6 +2039,7 @@ $('mute').addEventListener('click', () => {
 paintMute();
 
 showTitle();
+loadSettings();
 document.fonts?.load('32px "Black Han Sans"', '복새해').catch(() => {});
 document.fonts?.load('32px "Jua"', '복새해').catch(() => {});
 requestAnimationFrame(frame);
